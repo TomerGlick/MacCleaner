@@ -156,87 +156,15 @@ struct MainWindowView: View {
     }
     
     // MARK: - Storage View
-    
+
     private var storageView: some View {
-        VStack(spacing: 0) {
-            // Header with storage summary
-            StorageHeaderView(viewModel: viewModel)
-                .padding()
-                .background(Color(NSColor.windowBackgroundColor))
-            
-            Divider()
-            
-            // Main content area
-            if viewModel.categoryData.isEmpty && !viewModel.isLoading {
-                // Empty state with scan button
-                VStack(spacing: 20) {
-                    Image(systemName: "internaldrive")
-                        .font(.system(size: 64))
-                        .foregroundColor(.secondary)
-                    
-                    Text("Storage Analysis")
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                    
-                    Text("Scan your Mac to see storage breakdown")
-                        .foregroundColor(.secondary)
-                    
-                    Button(action: {
-                        Task {
-                            await viewModel.loadStorageData()
-                        }
-                    }) {
-                        Label("Scan Storage", systemImage: "magnifyingglass")
-                            .font(.headline)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if viewModel.isLoading {
-                // Loading state with cancel button
-                VStack(spacing: 20) {
-                    ProgressView("Analyzing storage...")
-                        .progressViewStyle(.circular)
-                    
-                    Button("Cancel") {
-                        viewModel.cancelStorageAnalysis()
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                HStack(spacing: 0) {
-                    // Storage visualization
-                    StorageVisualizationView(viewModel: viewModel)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                    
-                    Divider()
-                    
-                    // Category breakdown or detail view
-                    if let selectedCategory = viewModel.selectedCategory {
-                        CategoryDetailView(viewModel: viewModel, category: selectedCategory)
-                            .frame(width: 600)
-                            .transition(.move(edge: .trailing))
-                    } else {
-                        CategoryBreakdownView(viewModel: viewModel)
-                            .frame(width: 300)
-                            .padding()
-                            .transition(.move(edge: .trailing))
-                    }
-                }
-            }
-            
-            Divider()
-            
-            // Bottom disk space bar
-            DiskSpaceBar(viewModel: viewModel)
-        }
-        .animation(.easeInOut(duration: 0.3), value: viewModel.selectedCategory?.id)
+        StorageView(
+            viewModel: viewModel,
+            onCleanUp: { selectedTab = .cleanup },
+            onBrowseFiles: { selectedTab = .files }
+        )
     }
-    
+
     // MARK: - Cleanup View
     
     private var cleanupView: some View {
