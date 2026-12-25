@@ -11,7 +11,6 @@ enum MaintenanceTaskID: String, CaseIterable, Identifiable {
     case savedApplicationState
     case brokenLaunchAgents
     case quarantineHistory
-    case notificationHistory
     case finderMetadata
     case legacyLoginItems
     case dnsCache
@@ -163,14 +162,6 @@ final class MaintenanceService: ObservableObject {
             isAuditOnly: false
         ),
         MaintenanceTask(
-            id: .notificationHistory,
-            title: "Notification History",
-            summary: "Delete delivered notifications older than a month from Notification Centre.",
-            cost: "Old notifications disappear from Notification Centre. Nothing else changes.",
-            risk: .moderate,
-            isAuditOnly: false
-        ),
-        MaintenanceTask(
             id: .finderMetadata,
             title: "Finder Metadata (.DS_Store)",
             summary: "Remove the .DS_Store files Finder scatters through your folders.",
@@ -267,7 +258,6 @@ final class MaintenanceService: ObservableObject {
             case .savedApplicationState: return inspector.savedApplicationState()
             case .brokenLaunchAgents: return inspector.brokenLaunchAgents()
             case .quarantineHistory: return inspector.quarantineHistory()
-            case .notificationHistory: return inspector.notificationHistory()
             case .finderMetadata: return inspector.finderMetadata()
             case .legacyLoginItems: return inspector.legacyLoginItems()
             case .dnsCache:
@@ -317,7 +307,7 @@ final class MaintenanceService: ObservableObject {
         let result: MaintenanceResult
 
         switch id {
-        case .quarantineHistory, .notificationHistory:
+        case .quarantineHistory:
             result = await pruneDatabase(for: id, report: report, dryRun: dryRun)
         case .dnsCache:
             result = await flushDNSCache(dryRun: dryRun)
@@ -493,18 +483,8 @@ final class MaintenanceService: ObservableObject {
             return MaintenanceResult(taskID: id, itemsHandled: rowCount, bytesFreed: 0, failures: [], wasDryRun: true)
         }
 
-        let table: String
-        let column: String
-        switch id {
-        case .quarantineHistory:
-            table = "LSQuarantineEvent"
-            column = "LSQuarantineTimeStamp"
-        case .notificationHistory:
-            table = "record"
-            column = "delivered_date"
-        default:
-            return MaintenanceResult(taskID: id, itemsHandled: 0, bytesFreed: 0, failures: [], wasDryRun: dryRun)
-        }
+        let table = "LSQuarantineEvent"
+        let column = "LSQuarantineTimeStamp"
 
         // Re-derived here rather than carried over from the inspection, so the delete uses
         // the epoch the table is using now and not the one it used a few minutes ago.

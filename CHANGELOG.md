@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unused Languages** maintenance job: removes app translations for languages you do not
   keep, and puts them back if that would break the app's code signature
 
+### Removed
+- **Notification History** maintenance job: macOS does not let other apps read that database
+
 ## [1.8.0] - 2026-11-08
 
 ### Added

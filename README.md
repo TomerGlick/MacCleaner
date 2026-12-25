@@ -83,9 +83,6 @@ administrator rights.
   An agent that names a bare command rather than a path is left alone, because launchd
   resolves those against its own search path and we cannot reproduce that
 - **Download History** — Gatekeeper's record of where downloaded files came from
-- **Notification History** — delivered notifications older than a month. On macOS 15 and
-  later this database lives in a group container that no app can read and no permission
-  unlocks, and the task says exactly that rather than sending you to Full Disk Access
 - **Finder Metadata** — the `.DS_Store` files Finder scatters through your folders. This one
   walks your home directory, so it waits to be asked rather than running when the tab opens,
   and stops with a partial answer rather than hanging
