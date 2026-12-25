@@ -60,7 +60,7 @@ struct CleanupPreviewView: View {
             HStack {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.title)
-                    .foregroundColor(.orange)
+                    .foregroundColor(Theme.regenerates)
                 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Cleanup Preview")
@@ -93,7 +93,7 @@ struct CleanupPreviewView: View {
                     icon: "arrow.down.circle.fill",
                     label: "Space to Free",
                     value: viewModel.formattedTotalSize,
-                    valueColor: .green
+                    valueColor: Theme.safe
                 )
             }
         }
@@ -155,7 +155,7 @@ private struct StatView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.mute)
             
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
@@ -190,7 +190,7 @@ private struct CategoryGroupView: View {
                     
                     Button(action: onToggleCategory) {
                         Image(systemName: group.allSelected ? "checkmark.square.fill" : (group.someSelected ? "minus.square.fill" : "square"))
-                            .foregroundColor(group.allSelected || group.someSelected ? .blue : .secondary)
+                            .foregroundColor(group.allSelected || group.someSelected ? Theme.accentText : Theme.mute)
                     }
                     .buttonStyle(.plain)
                     
@@ -206,7 +206,7 @@ private struct CategoryGroupView: View {
                     Text(group.formattedSize)
                         .font(.subheadline)
                         .fontWeight(.medium)
-                        .foregroundColor(.green)
+                        .foregroundColor(Theme.safe)
                 }
                 .contentShape(Rectangle())
             }
@@ -238,12 +238,12 @@ private struct FileRowView: View {
         Button(action: onToggle) {
             HStack(spacing: 8) {
                 Image(systemName: file.isSelected ? "checkmark.square.fill" : "square")
-                    .foregroundColor(file.isSelected ? .blue : .secondary)
+                    .foregroundColor(file.isSelected ? Theme.accentText : Theme.mute)
                     .frame(width: 16)
                 
                 Image(systemName: file.fileType.iconName)
                     .font(.caption)
-                    .foregroundColor(.blue)
+                    .foregroundColor(Theme.mute)
                     .frame(width: 16)
                 
                 VStack(alignment: .leading, spacing: 2) {
@@ -265,7 +265,7 @@ private struct FileRowView: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .background(file.isSelected ? Color.blue.opacity(0.05) : Color.clear)
+            .background(file.isSelected ? Theme.soft : Color.clear)
             .cornerRadius(4)
         }
         .buttonStyle(.plain)

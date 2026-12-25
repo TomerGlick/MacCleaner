@@ -31,7 +31,7 @@ struct ProjectFoldersPrompt: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "folder.badge.questionmark")
                     .font(.largeTitle)
-                    .foregroundColor(.blue)
+                    .foregroundColor(Theme.mute)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Where do you keep your projects?")

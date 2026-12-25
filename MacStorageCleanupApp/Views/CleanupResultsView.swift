@@ -112,14 +112,14 @@ struct CleanupResultsView: View {
                     icon: "doc.fill",
                     label: "Files Removed",
                     value: "\(viewModel.filesRemoved)",
-                    color: .blue
+                    color: Theme.ink
                 )
                 
                 ResultStatView(
                     icon: "arrow.down.circle.fill",
                     label: "Space Freed",
                     value: viewModel.formattedSpaceFreed,
-                    color: .green
+                    color: Theme.safe
                 )
                 
                 if viewModel.hasErrors {
@@ -127,7 +127,7 @@ struct CleanupResultsView: View {
                         icon: "exclamationmark.triangle.fill",
                         label: "Errors",
                         value: "\(viewModel.errorCount)",
-                        color: .orange
+                        color: Theme.regenerates
                     )
                 }
             }
@@ -146,7 +146,7 @@ struct CleanupResultsView: View {
                 Spacer()
                 
                 Image(systemName: "checkmark.shield.fill")
-                    .foregroundColor(.green)
+                    .foregroundColor(Theme.safe)
             }
             
             VStack(alignment: .leading, spacing: 12) {
@@ -205,7 +205,7 @@ struct CleanupResultsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(.orange)
+                        .foregroundColor(Theme.regenerates)
                     
                     Text("\(viewModel.errorCount) file\(viewModel.errorCount == 1 ? "" : "s") could not be removed")
                         .font(.subheadline)
@@ -217,7 +217,7 @@ struct CleanupResultsView: View {
             }
         }
         .padding()
-        .background(Color.orange.opacity(0.1))
+        .background(Theme.panel)
         .cornerRadius(12)
     }
     
@@ -248,7 +248,7 @@ struct CleanupResultsView: View {
     private var restoreSuccessSection: some View {
         HStack {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundColor(.green)
+                .foregroundColor(Theme.safe)
                 .font(.title2)
             
             VStack(alignment: .leading, spacing: 4) {
@@ -263,14 +263,14 @@ struct CleanupResultsView: View {
             Spacer()
         }
         .padding()
-        .background(Color.green.opacity(0.1))
+        .background(Theme.panel)
         .cornerRadius(12)
     }
     
     private func restoreErrorSection(error: String) -> some View {
         HStack {
             Image(systemName: "xmark.circle.fill")
-                .foregroundColor(.red)
+                .foregroundColor(Theme.review)
                 .font(.title2)
             
             VStack(alignment: .leading, spacing: 4) {
@@ -285,7 +285,7 @@ struct CleanupResultsView: View {
             Spacer()
         }
         .padding()
-        .background(Color.red.opacity(0.1))
+        .background(Theme.panel)
         .cornerRadius(12)
     }
     

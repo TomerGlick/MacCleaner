@@ -10,7 +10,7 @@ struct PermissionRequestView: View {
             // Icon
             Image(systemName: "lock.shield.fill")
                 .font(.system(size: 64))
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.mute)
             
             // Title
             Text("Full Disk Access Required")
@@ -105,7 +105,7 @@ struct PermissionItem: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundColor(.green)
+                .foregroundColor(Theme.safe)
             Text(text)
                 .font(.subheadline)
         }
@@ -123,7 +123,7 @@ struct InstructionStep: View {
                 .fontWeight(.bold)
                 .foregroundColor(.white)
                 .frame(width: 24, height: 24)
-                .background(Circle().fill(Color.blue))
+                .background(Circle().fill(Theme.mute))
             
             Text(text)
                 .font(.subheadline)
