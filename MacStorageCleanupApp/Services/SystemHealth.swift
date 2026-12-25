@@ -32,9 +32,9 @@ struct SystemHealth: Equatable {
 
         var color: Color {
             switch self {
-            case .excellent, .good: return .green
-            case .fair: return .yellow
-            case .poor: return .red
+            case .excellent, .good: return Theme.safe
+            case .fair: return Theme.regenerates
+            case .poor: return Theme.review
             }
         }
     }

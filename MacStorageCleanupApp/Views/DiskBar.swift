@@ -53,6 +53,8 @@ struct DiskBar: View {
     var selected: Int64 = 0
     var blocks: [DiskBlock] = []
     var height: CGFloat = 16
+    /// Replaces the spoken summary, for callers that only know proportions.
+    var summary: String? = nil
     var onToggle: (DiskBlock) -> Void = { _ in }
 
     private static let connectorHeight: CGFloat = 22
@@ -100,6 +102,7 @@ struct DiskBar: View {
     }
 
     private var accessibilitySummary: String {
+        if let summary { return summary }
         var summary = "Disk use: \(Self.format(used)) used"
         if found > 0 { summary += ", of which \(Self.format(found)) can be removed" }
         return summary + "; \(Self.format(total - used)) free"
