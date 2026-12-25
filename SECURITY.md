@@ -50,7 +50,8 @@ Please give a fix a reasonable window before disclosing publicly.
 These are the parts where a bug would hurt most:
 
 - **Privileged helper** (`MacCleanerHelper`) — a root daemon registered with
-  `SMAppService`. It exposes one XPC method that runs `/usr/sbin/purge` with no arguments,
+  `SMAppService`. It exposes two XPC actions, running `/usr/sbin/purge` and flushing the DNS cache
+  (`dscacheutil -flushcache`, `killall -HUP mDNSResponder`), with fixed arguments,
   and both ends pin each other by bundle identifier and team with
   `setCodeSigningRequirement`. Anything that lets another process drive it, or lets a
   substituted binary answer as the helper, is a serious finding.

@@ -67,8 +67,16 @@ groups it under the app it belonged to.
 
 ### 🔧 Maintenance
 Stale system state that no amount of cache cleaning will reach. Every job looks first and
-shows what it found before anything is removed, and every job works inside your own Library
-without ever asking for administrator rights.
+shows what it found before anything is removed. Only flushing the DNS cache asks for
+administrator rights.
+
+- **DNS Cache** — flushes cached website addresses
+- **Unused Languages** — removes app translations for languages you do not keep. You choose
+  the languages; the default is your system's preferred languages plus English. Only an
+  app's own `Contents/Resources` is touched, its code signature is checked before and after,
+  and the files are put back if removal would break it. Apple apps, App Store installs and
+  open apps are skipped. macOS may require you to allow this app under Privacy & Security →
+  App Management. Updating or reinstalling an app brings its languages back
 
 - **Saved Window State** — window layouts kept for apps you have not opened in a month
 - **Broken Launch Agents** — background-job definitions whose program is no longer on disk.

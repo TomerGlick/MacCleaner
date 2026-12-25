@@ -1,12 +1,12 @@
+import AppKit
 import Foundation
 import MacStorageCleanupCore
 
 /// The maintenance jobs this app knows how to do.
 ///
-/// Every task here is user-scope: it touches files under the user's own Library and never
-/// needs administrator rights. That is the line this catalog draws on purpose — the
-/// privileged helper exposes exactly one action, and reclaiming a few megabytes of stale
-/// state is not a good enough reason to widen it.
+/// File-removing tasks are user-scope and never need administrator rights. Flushing the
+/// DNS cache is the one exception: it takes no input from the app, so it is safe to run as
+/// root. Nothing that deletes files is ever handed to the privileged helper.
 enum MaintenanceTaskID: String, CaseIterable, Identifiable {
     case savedApplicationState
     case brokenLaunchAgents
@@ -14,6 +14,8 @@ enum MaintenanceTaskID: String, CaseIterable, Identifiable {
     case notificationHistory
     case finderMetadata
     case legacyLoginItems
+    case dnsCache
+    case languageFiles
 
     var id: String { rawValue }
 }
@@ -184,6 +186,23 @@ final class MaintenanceService: ObservableObject {
             cost: "Nothing — this only looks.",
             risk: .safe,
             isAuditOnly: true
+        ),
+        MaintenanceTask(
+            id: .dnsCache,
+            title: "DNS Cache",
+            summary: "Flush cached website addresses, which helps when a site has moved or will not load.",
+            cost: "The next visit to each site looks its address up again. Needs administrator rights.",
+            risk: .safe,
+            isAuditOnly: false
+        ),
+        MaintenanceTask(
+            id: .languageFiles,
+            title: "Unused Languages",
+            summary: "Remove app translations for languages you do not read.",
+            cost: "Those apps can no longer be shown in the removed languages until reinstalled or updated. Some may download a full update instead of a small one.",
+            risk: .moderate,
+            isAuditOnly: false,
+            isExpensive: true
         )
     ]
 
@@ -198,6 +217,26 @@ final class MaintenanceService: ObservableObject {
 
     /// True when the app is in debug mode, where nothing is actually deleted.
     var isDryRun: Bool { preferences.loadPreferences().debugMode }
+
+    // MARK: - Languages
+
+    var keptLanguages: Set<String> {
+        let chosen = preferences.keptLanguages
+        return chosen.isEmpty ? LanguageFileScanner.defaultKeptLanguages() : Set(chosen)
+    }
+
+    func setKeptLanguages(_ languages: Set<String>) {
+        preferences.keptLanguages = languages.sorted()
+        // Whatever was listed was listed for the old choice.
+        reports[.languageFiles] = nil
+        results[.languageFiles] = nil
+    }
+
+    func availableLanguages() async -> Set<String> {
+        await Task.detached(priority: .userInitiated) {
+            LanguageFileScanner().availableLanguages()
+        }.value
+    }
 
     // MARK: - Inspection
 
@@ -214,6 +253,7 @@ final class MaintenanceService: ObservableObject {
         let home = homeURL
         let sizer = self.sizer
         let cutoff = Date().addingTimeInterval(-Self.staleAge)
+        let kept = keptLanguages
 
         let report = await Task.detached(priority: .userInitiated) {
             let inspector = MaintenanceInspector(
@@ -230,6 +270,21 @@ final class MaintenanceService: ObservableObject {
             case .notificationHistory: return inspector.notificationHistory()
             case .finderMetadata: return inspector.finderMetadata()
             case .legacyLoginItems: return inspector.legacyLoginItems()
+            case .dnsCache:
+                return MaintenanceReport(taskID: .dnsCache, itemCount: 1, note: "Ready to flush.")
+            case .languageFiles:
+                let findings = LanguageFileScanner(sizer: sizer).scan(keeping: kept).map {
+                    MaintenanceFinding(
+                        url: $0.appURL,
+                        label: "\($0.appURL.deletingPathExtension().lastPathComponent) — \($0.folders.count) language folders",
+                        bytes: $0.bytes
+                    )
+                }
+                return MaintenanceReport(
+                    taskID: .languageFiles,
+                    findings: findings,
+                    note: findings.isEmpty ? "No unused languages to remove." : nil
+                )
             }
         }.value
 
@@ -264,6 +319,10 @@ final class MaintenanceService: ObservableObject {
         switch id {
         case .quarantineHistory, .notificationHistory:
             result = await pruneDatabase(for: id, report: report, dryRun: dryRun)
+        case .dnsCache:
+            result = await flushDNSCache(dryRun: dryRun)
+        case .languageFiles:
+            result = await removeLanguages(report: report, dryRun: dryRun, useTrash: useTrash)
         default:
             result = await removeFiles(for: id, report: report, dryRun: dryRun, useTrash: useTrash)
         }
@@ -279,6 +338,97 @@ final class MaintenanceService: ObservableObject {
         // rather than showing a count that no longer exists.
         reports[id] = nil
         return result
+    }
+
+    private func flushDNSCache(dryRun: Bool) async -> MaintenanceResult {
+        func result(_ failure: String? = nil) -> MaintenanceResult {
+            MaintenanceResult(
+                taskID: .dnsCache,
+                itemsHandled: failure == nil ? 1 : 0,
+                bytesFreed: 0,
+                failures: failure.map { [$0] } ?? [],
+                wasDryRun: dryRun
+            )
+        }
+
+        if dryRun { return result() }
+
+        do {
+            if try await PrivilegedHelperService.shared.flushDNSCacheIfAvailable() {
+                return result()
+            }
+        } catch {
+            loggingService.warning("Helper DNS flush failed, asking for authorization: \(error.localizedDescription)")
+        }
+
+        let failure = await Task.detached(priority: .userInitiated) { () -> String? in
+            let script = "do shell script \"/usr/bin/dscacheutil -flushcache && /usr/bin/killall -HUP mDNSResponder\" with administrator privileges"
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            process.arguments = ["-e", script]
+            let errorPipe = Pipe()
+            process.standardError = errorPipe
+            do {
+                try process.run()
+            } catch {
+                return error.localizedDescription
+            }
+            let data = errorPipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            guard process.terminationStatus != 0 else { return nil }
+            let message = String(data: data, encoding: .utf8) ?? ""
+            return message.contains("-128") ? "Cancelled." : message
+        }.value
+
+        return result(failure)
+    }
+
+    private func removeLanguages(
+        report: MaintenanceReport,
+        dryRun: Bool,
+        useTrash: Bool
+    ) async -> MaintenanceResult {
+        let kept = keptLanguages
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.standardizedFileURL.path })
+        let findings = report.findings
+        let sizer = self.sizer
+
+        return await Task.detached(priority: .userInitiated) {
+            let scanner = LanguageFileScanner(sizer: sizer)
+            var handled = 0
+            var freed: Int64 = 0
+            var failures: [String] = []
+
+            for finding in findings {
+                guard let app = finding.url, let files = scanner.files(in: app, keeping: kept) else { continue }
+                let name = app.deletingPathExtension().lastPathComponent
+
+                if running.contains(app.standardizedFileURL.path) {
+                    failures.append("\(name): skipped because it is open. Quit it and run again.")
+                    continue
+                }
+
+                do {
+                    if !dryRun {
+                        try scanner.remove(files, useTrash: useTrash)
+                    }
+                    handled += 1
+                    freed += files.bytes
+                } catch let error as CocoaError where error.code == .fileWriteNoPermission {
+                    failures.append("\(name): allow this app under System Settings → Privacy & Security → App Management.")
+                } catch {
+                    failures.append("\(name): \(error.localizedDescription)")
+                }
+            }
+
+            return MaintenanceResult(
+                taskID: .languageFiles,
+                itemsHandled: handled,
+                bytesFreed: freed,
+                failures: Array(failures.prefix(8)),
+                wasDryRun: dryRun
+            )
+        }.value
     }
 
     private func removeFiles(

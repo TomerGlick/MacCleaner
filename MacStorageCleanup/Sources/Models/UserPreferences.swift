@@ -69,6 +69,10 @@ public struct UserPreferences: Codable, Equatable {
     /// keeps the offer available.
     public var hasPromptedForMemoryHelper: Bool
     
+    /// Language codes whose files the language cleanup keeps. Empty means the user has not
+    /// chosen, and the system's preferred languages plus English are used.
+    public var keptLanguages: [String]
+    
     /// Default preferences
     public static let `default` = UserPreferences(
         showMenuBarIcon: true,
@@ -89,7 +93,8 @@ public struct UserPreferences: Codable, Equatable {
         projectFolders: [],
         hasPromptedForProjectFolders: false,
         scanProjectBuildArtifacts: false,
-        hasPromptedForMemoryHelper: false
+        hasPromptedForMemoryHelper: false,
+        keptLanguages: []
     )
     
     /// Safe categories that can be included in scheduled cleanup
@@ -124,7 +129,8 @@ public struct UserPreferences: Codable, Equatable {
         projectFolders: [String] = [],
         hasPromptedForProjectFolders: Bool = false,
         scanProjectBuildArtifacts: Bool = false,
-        hasPromptedForMemoryHelper: Bool = false
+        hasPromptedForMemoryHelper: Bool = false,
+        keptLanguages: [String] = []
     ) {
         self.showMenuBarIcon = showMenuBarIcon
         self.launchAtLogin = launchAtLogin
@@ -145,6 +151,7 @@ public struct UserPreferences: Codable, Equatable {
         self.hasPromptedForProjectFolders = hasPromptedForProjectFolders
         self.scanProjectBuildArtifacts = scanProjectBuildArtifacts
         self.hasPromptedForMemoryHelper = hasPromptedForMemoryHelper
+        self.keptLanguages = keptLanguages
     }
 
     enum CodingKeys: String, CodingKey {
@@ -167,6 +174,7 @@ public struct UserPreferences: Codable, Equatable {
         case hasPromptedForProjectFolders
         case scanProjectBuildArtifacts
         case hasPromptedForMemoryHelper
+        case keptLanguages
         /// Pre-1.5 name, when the folders existed only to drive the build artifact scan.
         case projectArtifactScanRoots
     }
@@ -194,6 +202,7 @@ public struct UserPreferences: Codable, Equatable {
         try container.encode(hasPromptedForProjectFolders, forKey: .hasPromptedForProjectFolders)
         try container.encode(scanProjectBuildArtifacts, forKey: .scanProjectBuildArtifacts)
         try container.encode(hasPromptedForMemoryHelper, forKey: .hasPromptedForMemoryHelper)
+        try container.encode(keptLanguages, forKey: .keptLanguages)
     }
 
     public init(from decoder: Decoder) throws {
@@ -228,5 +237,6 @@ public struct UserPreferences: Codable, Equatable {
             ?? !(legacyRoots ?? []).isEmpty
         hasPromptedForMemoryHelper = try container.decodeIfPresent(Bool.self, forKey: .hasPromptedForMemoryHelper)
             ?? defaults.hasPromptedForMemoryHelper
+        keptLanguages = try container.decodeIfPresent([String].self, forKey: .keptLanguages) ?? defaults.keptLanguages
     }
 }

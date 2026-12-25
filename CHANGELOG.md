@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **DNS Cache** maintenance job: flushes cached website addresses
+- **Unused Languages** maintenance job: removes app translations for languages you do not
+  keep, and puts them back if that would break the app's code signature
+
 ## [1.8.0] - 2026-11-08
 
 ### Added

@@ -13,6 +13,7 @@ let coreSources = [
     "ProjectArtifactScanner.swift",
     "ProjectReferenceIndex.swift",
     "FileScanner.swift",
+    "LanguageFileScanner.swift",
     "PreferencesStore.swift",
     "SafeListManager.swift",
     "ScheduledCleanupCoordinator.swift",
