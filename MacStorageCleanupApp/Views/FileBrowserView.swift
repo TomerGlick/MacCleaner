@@ -10,59 +10,32 @@ struct FileBrowserView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            // Navigation bar
+            ScreenHeader(title: "Files") { toolbar }
+
             navigationBar
-            
-            Divider()
-            
-            // Toolbar
-            toolbar
-            
-            Divider()
-            
-            // File list
+
+            Theme.line.frame(height: 1)
+
             if viewModel.isLoading {
                 loadingView
             } else if viewModel.items.isEmpty {
-                // Empty state with scan button
-                VStack(spacing: 20) {
-                    Image(systemName: "folder.badge.questionmark")
-                        .font(.system(size: 64))
-                        .foregroundColor(.secondary)
-                    
-                    Text("File Browser")
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                    
-                    Text("Browse and manage files on your Mac")
-                        .foregroundColor(.secondary)
-                    
-                    Button(action: {
-                        Task {
-                            viewModel.loadItems()
-                        }
-                    }) {
-                        Label("Browse Files", systemImage: "folder")
-                            .font(.headline)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyScreen(
+                    headline: "Look through your folders",
+                    detail: "Browse by size and remove what you no longer need.",
+                    buttonTitle: "Browse Files",
+                    action: { viewModel.loadItems() }
+                )
             } else if viewModel.filteredItems.isEmpty {
                 emptyView
             } else {
                 fileListView
             }
-            
-            Divider()
-            
-            // Footer with selection info
+
             footer
         }
+        .screenStyle()
     }
-    
+
     // MARK: - Navigation Bar
     
     private var navigationBar: some View {
@@ -93,7 +66,7 @@ struct FileBrowserView: View {
                         if index > 0 {
                             Image(systemName: "chevron.right")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.mute)
                         }
                         
                         Text(viewModel.currentPath.pathComponents[index])
@@ -112,36 +85,20 @@ struct FileBrowserView: View {
                 Image(systemName: "arrow.up.forward.app")
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
+        .buttonStyle(.borderless)
+        .padding(.horizontal, Theme.Spacing.page)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
     }
     
     // MARK: - Toolbar
     
     private var toolbar: some View {
-        HStack(spacing: 12) {
-            // Search
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.secondary)
-                TextField("Search...", text: $viewModel.searchText)
-                    .textFieldStyle(.plain)
-                
-                if !viewModel.searchText.isEmpty {
-                    Button(action: { viewModel.searchText = "" }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(6)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(6)
-            .frame(maxWidth: 300)
-            
-            Spacer()
-            
+        HStack(spacing: 8) {
+            TextField("Search", text: $viewModel.searchText)
+                .textFieldStyle(.roundedBorder)
+                .frame(minWidth: 100, maxWidth: 190)
+
             // Show hidden files toggle
             Toggle("Hidden", isOn: $viewModel.showHiddenFiles)
                 .toggleStyle(.checkbox)
@@ -154,11 +111,9 @@ struct FileBrowserView: View {
                 Button("100 MB+") { viewModel.minSize = 100_000_000 }
                 Button("1 GB+") { viewModel.minSize = 1_000_000_000 }
             } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                    Text("Size")
-                }
+                Text("Size")
             }
+            .fixedSize()
             
             // Sort menu
             Menu {
@@ -172,35 +127,42 @@ struct FileBrowserView: View {
                 
                 Toggle("Ascending", isOn: $viewModel.sortAscending)
             } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.up.arrow.down")
-                    Text("Sort")
-                }
+                Text("Sort")
             }
-            
-            // Select all
-            Button(action: {
-                if viewModel.selectedCount > 0 {
-                    viewModel.deselectAll()
-                } else {
-                    viewModel.selectAll()
-                }
-            }) {
-                HStack(spacing: 4) {
-                    Image(systemName: viewModel.selectedCount > 0 ? "checkmark.square.fill" : "square")
-                    Text(viewModel.selectedCount > 0 ? "Deselect All" : "Select All")
-                }
-            }
+            .fixedSize()
         }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
     }
-    
+
     // MARK: - File List
     
     private var fileListView: some View {
         ScrollView {
-            LazyVStack(spacing: 1) {
+            LazyVStack(spacing: 0) {
+                // Select all sits above the checkboxes it controls.
+                HStack(spacing: 12) {
+                    SelectionBox(
+                        state: viewModel.selectedCount == 0 ? .off
+                            : viewModel.filteredItems.allSatisfy(\.isSelected) ? .on : .mixed,
+                        label: viewModel.selectedCount > 0 ? "Deselect all" : "Select all",
+                        action: {
+                            if viewModel.selectedCount > 0 {
+                                viewModel.deselectAll()
+                            } else {
+                                viewModel.selectAll()
+                            }
+                        }
+                    )
+                    .frame(width: 20)
+                    Text("Name").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Type").frame(width: 80, alignment: .leading)
+                    Text("Size").frame(width: 90, alignment: .trailing)
+                    Text("Modified").frame(width: 130, alignment: .trailing)
+                    Color.clear.frame(width: 24, height: 1)
+                }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(Theme.mute)
+                .listRow()
+
                 ForEach(viewModel.filteredItems) { item in
                     FileBrowserRowView(
                         item: item,
@@ -208,6 +170,7 @@ struct FileBrowserView: View {
                         onNavigate: { viewModel.navigateInto(item) },
                         onReveal: { viewModel.revealInFinder(item) }
                     )
+                    .listRow()
                 }
             }
         }
@@ -221,7 +184,7 @@ struct FileBrowserView: View {
                 .scaleEffect(1.5)
             Text("Loading...")
                 .font(.headline)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
             
             Button("Cancel") {
                 viewModel.cancelLoad()
@@ -237,10 +200,10 @@ struct FileBrowserView: View {
         VStack(spacing: 16) {
             Image(systemName: "folder")
                 .font(.system(size: 48))
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
             Text("No items found")
                 .font(.headline)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
             
             if !viewModel.searchText.isEmpty || viewModel.minSize > 0 {
                 Button("Clear Filters") {
@@ -255,30 +218,15 @@ struct FileBrowserView: View {
     // MARK: - Footer
     
     private var footer: some View {
-        HStack {
-            if viewModel.selectedCount > 0 {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.blue)
-                    
-                    Text("\(viewModel.selectedCount) items selected")
-                        .font(.subheadline)
-                    
-                    Text("•")
-                        .foregroundColor(.secondary)
-                    
-                    Text(viewModel.formattedSelectedSize)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                }
-            } else {
-                Text("\(viewModel.filteredItems.count) items")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
-            
+        HStack(spacing: 16) {
+            Text(viewModel.selectedCount > 0
+                 ? "\(viewModel.selectedCount) items selected, \(viewModel.formattedSelectedSize)"
+                 : "\(viewModel.filteredItems.count) items")
+                .foregroundColor(Theme.mute)
+                .monospacedDigit()
+
             Spacer()
-            
+
             Button(action: {
                 showingDeleteConfirmation = true
             }) {
@@ -287,6 +235,8 @@ struct FileBrowserView: View {
                     Text("Delete Selected")
                 }
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(viewModel.selectedCount == 0)
             .alert("Delete \(viewModel.selectedCount) items?", isPresented: $showingDeleteConfirmation) {
                 Button("Cancel", role: .cancel) {}
@@ -299,7 +249,9 @@ struct FileBrowserView: View {
                 Text("This will permanently delete \(viewModel.selectedCount) items (\(viewModel.formattedSelectedSize)). This action cannot be undone.")
             }
         }
-        .padding()
+        .padding(.horizontal, Theme.Spacing.page)
+        .padding(.vertical, 14)
+        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
     }
 }
 
@@ -313,19 +265,17 @@ struct FileBrowserRowView: View {
     
     var body: some View {
         HStack(spacing: 12) {
-            // Checkbox
-            Button(action: onToggle) {
-                Image(systemName: item.isSelected ? "checkmark.square.fill" : "square")
-                    .font(.title3)
-                    .foregroundColor(item.isSelected ? .blue : .secondary)
-            }
-            .buttonStyle(.plain)
+            SelectionBox(
+                state: item.isSelected ? .on : .off,
+                label: "Select \(item.name)",
+                action: onToggle
+            )
             .frame(width: 20)
-            
+
             // Icon
             Image(systemName: item.icon)
                 .font(.title3)
-                .foregroundColor(item.isDirectory ? .blue : .secondary)
+                .foregroundColor(Theme.mute)
                 .frame(width: 24)
             
             // Name
@@ -336,7 +286,7 @@ struct FileBrowserRowView: View {
             }) {
                 Text(item.name)
                     .font(.body)
-                    .foregroundColor(item.isDirectory ? .blue : .primary)
+                    .fontWeight(item.isDirectory ? .semibold : .regular)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -345,21 +295,21 @@ struct FileBrowserRowView: View {
             // Type
             Text(item.fileType.displayName)
                 .font(.caption)
-                .foregroundColor(.secondary)
-                .frame(width: 100, alignment: .leading)
+                .foregroundColor(Theme.mute)
+                .frame(width: 80, alignment: .leading)
             
             // Size
             Text(item.formattedSize)
                 .font(.body)
                 .fontWeight(.medium)
                 .monospacedDigit()
-                .frame(width: 100, alignment: .trailing)
+                .frame(width: 90, alignment: .trailing)
             
             // Modified date
             Text(item.formattedModifiedDate)
                 .font(.caption)
-                .foregroundColor(.secondary)
-                .frame(width: 150, alignment: .trailing)
+                .foregroundColor(Theme.mute)
+                .frame(width: 130, alignment: .trailing)
             
             // Actions
             Menu {
@@ -382,14 +332,11 @@ struct FileBrowserRowView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
             .menuStyle(.borderlessButton)
             .frame(width: 24)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(item.isSelected ? Color.blue.opacity(0.05) : Color.clear)
         .contentShape(Rectangle())
     }
 }

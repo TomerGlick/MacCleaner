@@ -51,7 +51,7 @@ struct ApplicationUninstallView: View {
         HStack {
             Image(systemName: "app.fill")
                 .font(.system(size: 40))
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.mute)
             
             VStack(alignment: .leading, spacing: 4) {
                 Text(viewModel.application.name)
@@ -60,7 +60,7 @@ struct ApplicationUninstallView: View {
                 
                 Text("Version \(viewModel.application.version)")
                     .font(.body)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
             
             Spacer()
@@ -68,7 +68,7 @@ struct ApplicationUninstallView: View {
             Button(action: onDismiss) {
                 Image(systemName: "xmark.circle.fill")
                     .font(.title3)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
             .buttonStyle(.plain)
         }
@@ -135,7 +135,7 @@ struct ApplicationUninstallView: View {
                     .frame(minWidth: 140)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .tint(Theme.review)
                 .controlSize(.large)
                 .disabled(!viewModel.canUninstall)
             }
@@ -164,20 +164,20 @@ struct ApplicationUninstallView: View {
             if viewModel.application.isRunning {
                 HStack {
                     Text("Status")
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                     Spacer()
                     HStack(spacing: 4) {
                         Circle()
-                            .fill(Color.green)
+                            .fill(Theme.safe)
                             .frame(width: 8, height: 8)
                         Text("Running")
-                            .foregroundColor(.green)
+                            .foregroundColor(Theme.safe)
                     }
                 }
             }
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
+        .background(Theme.panel)
         .cornerRadius(8)
     }
     
@@ -201,25 +201,25 @@ struct ApplicationUninstallView: View {
                         .scaleEffect(0.8)
                     Text("Searching for associated files...")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                 }
                 .padding(.vertical, 8)
             } else if viewModel.associatedFiles.isEmpty {
                 Text("No associated files found")
                     .font(.body)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
                     .padding(.vertical, 8)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(viewModel.associatedFiles.count) associated files found")
                         .font(.body)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                     
                     // Show first few files
                     ForEach(viewModel.associatedFiles.prefix(5), id: \.url) { file in
                         HStack {
                             Image(systemName: "doc")
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.mute)
                                 .frame(width: 16)
                             Text(file.url.lastPathComponent)
                                 .font(.caption)
@@ -227,7 +227,7 @@ struct ApplicationUninstallView: View {
                             Spacer()
                             Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.mute)
                                 .monospacedDigit()
                         }
                     }
@@ -235,14 +235,14 @@ struct ApplicationUninstallView: View {
                     if viewModel.associatedFiles.count > 5 {
                         Text("and \(viewModel.associatedFiles.count - 5) more...")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.mute)
                             .padding(.leading, 20)
                     }
                 }
             }
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
+        .background(Theme.panel)
         .cornerRadius(8)
     }
     
@@ -255,7 +255,7 @@ struct ApplicationUninstallView: View {
                     .font(.headline)
                 Text("This includes the application and all selected associated files")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
             
             Spacer()
@@ -263,10 +263,10 @@ struct ApplicationUninstallView: View {
             Text(viewModel.formattedTotalSpace)
                 .font(.title2)
                 .fontWeight(.bold)
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.accentText)
         }
         .padding()
-        .background(Color.blue.opacity(0.1))
+        .background(Theme.soft)
         .cornerRadius(8)
     }
     
@@ -276,21 +276,21 @@ struct ApplicationUninstallView: View {
         HStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.title3)
-                .foregroundColor(.orange)
+                .foregroundColor(Theme.regenerates)
             
             VStack(alignment: .leading, spacing: 4) {
                 Text("Application is Running")
                     .font(.headline)
-                    .foregroundColor(.orange)
+                    .foregroundColor(Theme.regenerates)
                 Text("Please quit \(viewModel.application.name) before uninstalling.")
                     .font(.body)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
             
             Spacer()
         }
         .padding()
-        .background(Color.orange.opacity(0.1))
+        .background(Theme.panel)
         .cornerRadius(8)
     }
     
@@ -300,16 +300,16 @@ struct ApplicationUninstallView: View {
         HStack(spacing: 12) {
             Image(systemName: "xmark.circle.fill")
                 .font(.title3)
-                .foregroundColor(.red)
+                .foregroundColor(Theme.review)
             
             Text(message)
                 .font(.body)
-                .foregroundColor(.red)
+                .foregroundColor(Theme.review)
             
             Spacer()
         }
         .padding()
-        .background(Color.red.opacity(0.1))
+        .background(Theme.panel)
         .cornerRadius(8)
     }
     
@@ -322,7 +322,7 @@ struct ApplicationUninstallView: View {
             if result.applicationRemoved {
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 64))
-                    .foregroundColor(.green)
+                    .foregroundColor(Theme.safe)
                 
                 Text("Uninstall Complete")
                     .font(.title)
@@ -332,7 +332,7 @@ struct ApplicationUninstallView: View {
                     resultRow(
                         label: "Application Removed",
                         value: result.applicationRemoved ? "Yes" : "No",
-                        color: result.applicationRemoved ? .green : .red
+                        color: result.applicationRemoved ? Theme.safe : Theme.review
                     )
                     
                     if viewModel.removeAssociatedFiles {
@@ -346,24 +346,24 @@ struct ApplicationUninstallView: View {
                     resultRow(
                         label: "Space Freed",
                         value: ByteCountFormatter.string(fromByteCount: result.totalSpaceFreed, countStyle: .file),
-                        color: .blue
+                        color: Theme.accentText
                     )
                     
                     if !result.errors.isEmpty {
                         resultRow(
                             label: "Errors",
                             value: "\(result.errors.count)",
-                            color: .orange
+                            color: Theme.regenerates
                         )
                     }
                 }
                 .padding()
-                .background(Color(NSColor.controlBackgroundColor))
+                .background(Theme.panel)
                 .cornerRadius(8)
             } else {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 64))
-                    .foregroundColor(.red)
+                    .foregroundColor(Theme.review)
                 
                 Text("Uninstall Failed")
                     .font(.title)
@@ -372,7 +372,7 @@ struct ApplicationUninstallView: View {
                 if let errorMessage = viewModel.errorMessage {
                     Text(errorMessage)
                         .font(.body)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }
@@ -400,7 +400,7 @@ struct ApplicationUninstallView: View {
     private func detailRow(label: String, value: String) -> some View {
         HStack(alignment: .top) {
             Text(label)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
                 .frame(width: 140, alignment: .leading)
             Text(value)
                 .textSelection(.enabled)

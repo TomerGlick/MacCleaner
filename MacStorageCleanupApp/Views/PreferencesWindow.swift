@@ -92,7 +92,7 @@ struct PreferencesWindow: View {
                         Text(helperStatusTitle)
                         Text("Lets “Free RAM” run without asking for your password every time.")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.mute)
                     }
 
                     Spacer()
@@ -107,7 +107,7 @@ struct PreferencesWindow: View {
                 if let helperMessage = helperMessage {
                     Text(helperMessage)
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                 }
             } header: {
                 Text("Memory Helper")
@@ -117,11 +117,11 @@ struct PreferencesWindow: View {
             Section {
                 Text("The menu bar icon provides quick access to system statistics and cleanup tools without opening the main window.")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
 
                 Text("Launch at login is currently shown for visibility, but it is disabled until a signed-in login item integration is added.")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
         }
         .formStyle(.grouped)
@@ -181,7 +181,7 @@ struct PreferencesWindow: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Backup Location")
                         .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                     
                     HStack {
                         Text(viewModel.backupLocation)
@@ -211,7 +211,7 @@ struct PreferencesWindow: View {
             Section {
                 Text("Backups are compressed archives that allow you to restore files if needed. Old backups can be managed from the Backup Management view.")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
         }
         .formStyle(.grouped)
@@ -248,19 +248,19 @@ struct PreferencesWindow: View {
             } footer: {
                 Text("These only hide rows — scanning costs nothing on a machine that has none of these tools, since the paths simply do not exist. Chromium app caches (Chrome, Slack, Spotify) are always scanned.")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
 
             Section {
                 if viewModel.projectFolders.isEmpty {
                     Text("No folders chosen — the app guesses at the usual folder names instead.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                 } else {
                     ForEach(viewModel.projectFolders, id: \.self) { root in
                         HStack {
                             Image(systemName: "folder")
-                                .foregroundColor(.secondary)
+                                .foregroundColor(Theme.mute)
                             Text(root)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
@@ -289,13 +289,13 @@ struct PreferencesWindow: View {
             } footer: {
                 Text("Used to read which toolchain versions your projects pin, so a version still in use is never offered for deletion. With no folders chosen the app guesses at conventional names and misses code kept elsewhere.")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
             
             Section {
                 Text("Moving files to Trash is safer as it allows recovery. Permanent deletion immediately removes files and cannot be undone.")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
             }
         }
         .formStyle(.grouped)
@@ -320,17 +320,17 @@ struct PreferencesWindow: View {
                     if let warning = viewModel.oldFileThresholdWarning {
                         HStack(spacing: 4) {
                             Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundColor(.orange)
+                                .foregroundColor(Theme.regenerates)
                                 .font(.caption)
                             Text(warning)
                                 .font(.caption)
-                                .foregroundColor(.orange)
+                                .foregroundColor(Theme.regenerates)
                         }
                     }
                     
                     Text("Files not accessed for this many days will be flagged as old files. Valid range: 30-1095 days.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                 }
             } header: {
                 Text("Old Files")
@@ -350,7 +350,7 @@ struct PreferencesWindow: View {
                     
                     Text("Files larger than this size will be flagged as large files.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                 }
             } header: {
                 Text("Large Files")
@@ -415,11 +415,11 @@ struct PreferencesWindow: View {
                         if let warning = viewModel.scheduledCategoriesWarning {
                             HStack(spacing: 4) {
                                 Image(systemName: "info.circle.fill")
-                                    .foregroundColor(.blue)
+                                    .foregroundColor(Theme.mute)
                                     .font(.caption)
                                 Text(warning)
                                     .font(.caption)
-                                    .foregroundColor(.blue)
+                                    .foregroundColor(Theme.mute)
                             }
                             .padding(.top, 4)
                         }
@@ -432,7 +432,7 @@ struct PreferencesWindow: View {
                 Section {
                     Text("Only safe categories (caches and temporary files) can be included in scheduled cleanup. Other categories require manual confirmation.")
                         .font(.caption)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                 }
             }
         }
@@ -444,9 +444,10 @@ struct PreferencesWindow: View {
     
     private var aboutTab: some View {
         VStack(spacing: 24) {
-            Image(systemName: "internaldrive.fill")
-                .font(.system(size: 64))
-                .foregroundColor(.blue)
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 72, height: 72)
+                .accessibilityHidden(true)
             
             Text("Mac Storage Cleanup")
                 .font(.title)
@@ -454,7 +455,7 @@ struct PreferencesWindow: View {
             
             Text("Version \(appVersion)")
                 .font(.subheadline)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
             
             Divider()
                 .padding(.vertical, 8)
@@ -489,7 +490,7 @@ struct PreferencesWindow: View {
 
                 Text("Checks hourly for a new release, downloads it in the background and asks before installing. Updates are signed with a key that is separate from the app's certificate, and this is the app's only network request.")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(Theme.mute)
                     .multilineTextAlignment(.center)
 
                 HStack(spacing: 8) {
@@ -501,7 +502,7 @@ struct PreferencesWindow: View {
                     if let update = updateService.availableUpdate {
                         Text("Version \(update.displayVersionString) ready")
                             .font(.caption)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.mute)
                     }
                 }
             }
@@ -511,7 +512,7 @@ struct PreferencesWindow: View {
             
             Text("© 2026 Mac Storage Cleanup")
                 .font(.caption)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
         }
         .padding()
     }
@@ -519,7 +520,7 @@ struct PreferencesWindow: View {
     private func bulletPoint(_ text: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Text("•")
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.mute)
             Text(text)
                 .font(.body)
         }

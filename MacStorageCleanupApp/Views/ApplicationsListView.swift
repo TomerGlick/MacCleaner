@@ -7,12 +7,8 @@ struct ApplicationsListView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            // Header with sort controls
             headerView
-            
-            Divider()
-            
-            // Content
+
             if viewModel.isLoading {
                 loadingView
             } else if let errorMessage = viewModel.errorMessage {
@@ -20,9 +16,14 @@ struct ApplicationsListView: View {
             } else if viewModel.applications.isEmpty {
                 emptyStateView
             } else {
+                ScreenHero(
+                    headline: "\(viewModel.applications.count) applications, \(totalSize)",
+                    detail: "Click one to see what uninstalling it would remove."
+                )
                 applicationsList
             }
         }
+        .screenStyle()
         .sheet(isPresented: $viewModel.showUninstallView) {
             if let application = viewModel.selectedApplication {
                 ApplicationUninstallView(
@@ -40,49 +41,32 @@ struct ApplicationsListView: View {
     
     // MARK: - Header View
     
+    private var totalSize: String {
+        ByteCountFormatter.string(
+            fromByteCount: viewModel.applications.reduce(0) { $0 + $1.size },
+            countStyle: .file
+        )
+    }
+
     private var headerView: some View {
-        HStack {
-            Text("Installed Applications")
-                .font(.title2)
-                .fontWeight(.semibold)
-            
-            Spacer()
-            
-            // Sort controls
-            Menu {
-                Button(action: { viewModel.sortOrder = .name }) {
-                    Label("Name", systemImage: viewModel.sortOrder == .name ? "checkmark" : "")
+        ScreenHeader(title: "Applications") {
+            Menu("Sort by: \(sortOrderLabel)") {
+                Picker("Sort by", selection: $viewModel.sortOrder) {
+                    Text("Name").tag(ApplicationsViewModel.SortOrder.name)
+                    Text("Size").tag(ApplicationsViewModel.SortOrder.size)
+                    Text("Last Used").tag(ApplicationsViewModel.SortOrder.lastUsed)
                 }
-                Button(action: { viewModel.sortOrder = .size }) {
-                    Label("Size", systemImage: viewModel.sortOrder == .size ? "checkmark" : "")
-                }
-                Button(action: { viewModel.sortOrder = .lastUsed }) {
-                    Label("Last Used", systemImage: viewModel.sortOrder == .lastUsed ? "checkmark" : "")
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text("Sort by:")
-                    Text(sortOrderLabel)
-                        .fontWeight(.medium)
-                    Image(systemName: "chevron.down")
-                        .font(.caption)
-                }
+                .pickerStyle(.inline)
             }
-            .menuStyle(.borderlessButton)
-            
-            Button(action: {
-                Task {
-                    await viewModel.loadApplications()
-                }
-            }) {
-                Image(systemName: "arrow.clockwise")
+            .fixedSize()
+
+            Button("Refresh") {
+                Task { await viewModel.loadApplications() }
             }
-            .buttonStyle(.borderless)
             .help("Refresh applications list")
         }
-        .padding()
     }
-    
+
     private var sortOrderLabel: String {
         switch viewModel.sortOrder {
         case .name: return "Name"
@@ -95,13 +79,16 @@ struct ApplicationsListView: View {
     
     private var applicationsList: some View {
         ScrollView {
-            LazyVStack(spacing: 1) {
+            LazyVStack(spacing: 0) {
                 ForEach(viewModel.sortedApplications, id: \.bundleIdentifier) { application in
-                    ApplicationRow(application: application)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            viewModel.selectApplication(application)
-                        }
+                    Button {
+                        viewModel.selectApplication(application)
+                    } label: {
+                        ApplicationRow(application: application)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .listRow()
                 }
             }
         }
@@ -115,7 +102,7 @@ struct ApplicationsListView: View {
                 .scaleEffect(1.2)
             Text("Discovering applications...")
                 .font(.body)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
             
             Button("Cancel") {
                 viewModel.cancelLoad()
@@ -131,7 +118,7 @@ struct ApplicationsListView: View {
         VStack(spacing: 16) {
             Image(systemName: "exclamationmark.triangle")
                 .font(.system(size: 48))
-                .foregroundColor(.orange)
+                .foregroundColor(Theme.regenerates)
             
             Text("Error Loading Applications")
                 .font(.title3)
@@ -139,7 +126,7 @@ struct ApplicationsListView: View {
             
             Text(message)
                 .font(.body)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
             
@@ -158,34 +145,12 @@ struct ApplicationsListView: View {
     // MARK: - Empty State View
     
     private var emptyStateView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "app.dashed")
-                .font(.system(size: 48))
-                .foregroundColor(.secondary)
-            
-            Text("Applications")
-                .font(.title2)
-                .fontWeight(.semibold)
-            
-            Text("Scan to discover installed applications")
-                .font(.body)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-            
-            Button(action: {
-                Task {
-                    await viewModel.loadApplications()
-                }
-            }) {
-                Label("Scan Applications", systemImage: "magnifyingglass")
-                    .font(.headline)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-            }
-            .buttonStyle(.borderedProminent)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        EmptyScreen(
+            headline: "See what your apps take up",
+            detail: "Lists installed applications with their size and when you last used them.",
+            buttonTitle: "Scan Applications",
+            action: { Task { await viewModel.loadApplications() } }
+        )
     }
 }
 
@@ -193,64 +158,47 @@ struct ApplicationsListView: View {
 
 struct ApplicationRow: View {
     let application: Application
-    
+
     var body: some View {
-        HStack(spacing: 16) {
-            // App icon placeholder
-            Image(systemName: "app.fill")
-                .font(.system(size: 32))
-                .foregroundColor(.blue)
-                .frame(width: 40, height: 40)
-            
-            // App info
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
-                    Text(application.name)
-                        .font(.body)
-                        .fontWeight(.medium)
-                    
-                    if application.isRunning {
-                        Text("Running")
-                            .font(.caption)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.green.opacity(0.2))
-                            .foregroundColor(.green)
-                            .cornerRadius(4)
-                    }
-                }
-                
-                HStack(spacing: 12) {
-                    Text("Version \(application.version)")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
-                    if let lastUsed = application.lastUsedDate {
-                        Text("•")
-                            .foregroundColor(.secondary)
-                        Text("Last used \(formatRelativeDate(lastUsed))")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
+        HStack(spacing: 12) {
+            Image(systemName: "app")
+                .font(.system(size: 22))
+                .foregroundColor(Theme.mute)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(application.name)
+                    .font(Theme.Typeface.group)
+
+                Text(details)
+                    .font(Theme.Typeface.caption)
+                    .foregroundColor(Theme.mute)
+                    .lineLimit(1)
             }
-            
+
             Spacer()
-            
-            // Size
+
+            if application.isRunning {
+                Label("Running", systemImage: "play.circle")
+                    .font(Theme.Typeface.caption)
+                    .foregroundColor(Theme.safe)
+            }
+
             Text(ByteCountFormatter.string(fromByteCount: application.size, countStyle: .file))
-                .font(.body)
-                .fontWeight(.medium)
+                .fontWeight(.semibold)
                 .monospacedDigit()
-                .foregroundColor(.primary)
+                .frame(width: 90, alignment: .trailing)
         }
-        .padding()
-        .background(Color(NSColor.controlBackgroundColor))
-        .cornerRadius(8)
-        .padding(.horizontal)
-        .padding(.vertical, 4)
     }
-    
+
+    private var details: String {
+        var line = "Version \(application.version)"
+        if let lastUsed = application.lastUsedDate {
+            line += " · Last used \(formatRelativeDate(lastUsed))"
+        }
+        return line
+    }
+
     private func formatRelativeDate(_ date: Date) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
