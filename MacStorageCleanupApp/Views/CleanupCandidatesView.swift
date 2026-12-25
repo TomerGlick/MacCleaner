@@ -17,6 +17,50 @@ struct RiskDot: View {
     }
 }
 
+/// Widths shared by the column headings and every row, so they stay lined up.
+private enum Column {
+    static let checkbox: CGFloat = 28
+    static let risk: CGFloat = 140
+    static let selected: CGFloat = 90
+    static let size: CGFloat = 90
+    static let drillDown: CGFloat = 24
+}
+
+private func formatBytes(_ bytes: Int64) -> String {
+    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+}
+
+/// A square checkbox with the mixed state that the system checkbox lacks on macOS 13.
+struct SelectionBox: View {
+    enum State { case off, mixed, on }
+
+    let state: State
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(state == .off ? Color.clear : Theme.accent)
+                RoundedRectangle(cornerRadius: 4)
+                    .strokeBorder(state == .off ? Theme.mute : Theme.accent, lineWidth: 1.5)
+                if state != .off {
+                    Image(systemName: state == .on ? "checkmark" : "minus")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white)
+                }
+            }
+            .frame(width: 16, height: 16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityValue(state == .on ? "checked" : state == .mixed ? "mixed" : "unchecked")
+    }
+}
+
 struct CleanupCandidatesView: View {
     @StateObject private var viewModel: CleanupCandidatesViewModel
     @ObservedObject var storageViewModel: StorageViewModel
@@ -27,198 +71,452 @@ struct CleanupCandidatesView: View {
     @State private var showingProjectFoldersPrompt = false
     /// Mirrors the stored folders so the shortcut's label updates as soon as they change.
     @State private var projectFolders: [String] = PreferencesService.shared.projectFolders
-    
+
     init(category: CleanupCandidateData.CleanupCategoryType, storageViewModel: StorageViewModel) {
         _viewModel = StateObject(wrappedValue: CleanupCandidatesViewModel(category: category))
         self.storageViewModel = storageViewModel
     }
-    
+
+    private var isLeftovers: Bool { viewModel.selectedCategory == .leftovers }
+    private var hasResults: Bool { !viewModel.isLoading && !viewModel.candidates.isEmpty }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-            // Header
-            headerView
-            
-            Divider()
-            
-            // Toolbar with sorting and filtering
-            toolbarView
+                headerView
 
-            riskLegendView
-
-            Divider()
-            
-            // File list
-            if viewModel.isLoading {
-                loadingView
-            } else if viewModel.candidates.isEmpty {
-                // Empty state with scan button
-                VStack(spacing: 20) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 64))
-                        .foregroundColor(.secondary)
-                    
-                    Text("Scan for \(viewModel.selectedCategory.displayName)")
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                    
-                    Text(viewModel.selectedCategory.description)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 40)
-                    
-                    Button(action: { startScan() }) {
-                        Label("Scan", systemImage: "magnifyingglass")
-                            .font(.headline)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.borderedProminent)
+                if viewModel.isLoading {
+                    loadingView
+                } else if viewModel.candidates.isEmpty {
+                    firstScanView
+                } else {
+                    resultsView
+                    footerView
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if viewModel.filteredCandidates.isEmpty {
-                emptyStateView
-            } else {
-                fileListView
             }
-            
-            Divider()
-            
-            // Footer with selection summary
-            footerView
+            .font(Theme.Typeface.body)
+            .foregroundColor(Theme.ink)
+            .background(Theme.background)
+            .sheet(isPresented: $showingPreview) {
+                CleanupPreviewView(selectedFiles: viewModel.selectedFiles) { cleanedPaths in
+                    // Remove cleaned files from list instantly
+                    viewModel.removeCleanedFiles(cleanedPaths)
+                    // Refresh disk space
+                    Task {
+                        await storageViewModel.refreshDiskSpace()
+                    }
+                }
             }
         }
+        .sheet(isPresented: $showingProjectFoldersPrompt) {
+            ProjectFoldersPrompt(initialFolders: projectFolders) { chosen in
+                let preferences = PreferencesService.shared
+                // Recorded even when declined: that is an answer, and re-asking on every
+                // scan would be worse than guessing.
+                preferences.hasPromptedForProjectFolders = true
+
+                if let chosen {
+                    preferences.projectFolders = chosen
+                    projectFolders = chosen
+                }
+
+                // Pins decide which rows are pre-ticked, so a change has to re-scan —
+                // except on a first run that was declined, where there is nothing yet.
+                if chosen != nil || viewModel.candidates.isEmpty {
+                    Task { await viewModel.loadCandidates() }
+                }
+            }
+        }
+        .task { await storageViewModel.refreshDiskSpace() }
     }
-    
+
+    // MARK: - Header
+
     private var headerView: some View {
+        HStack(spacing: 8) {
+            Text(isLeftovers ? "Leftovers" : "Cleanup")
+                .font(Theme.Typeface.screenTitle)
+
+            Spacer()
+
+            if hasResults {
+                TextField("Search", text: $viewModel.searchText)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(minWidth: 100, maxWidth: 190)
+                    .accessibilityLabel("Search items")
+
+                Menu("Sort") {
+                    Picker("Sort By", selection: $viewModel.sortBy) {
+                        ForEach(CleanupCandidatesViewModel.SortOption.allCases, id: \.self) { option in
+                            Text(option.displayName).tag(option)
+                        }
+                    }
+
+                    Divider()
+
+                    Toggle("Ascending", isOn: $viewModel.sortAscending)
+                }
+                .fixedSize()
+
+                Button("Filter") { showingFilters.toggle() }
+                    .popover(isPresented: $showingFilters) {
+                        FilterPopoverView(viewModel: viewModel)
+                    }
+
+                // Re-run the scan. Sizes and pins go stale as soon as a build runs or a
+                // cleanup completes.
+                Button("Rescan") { startScan() }
+                    .keyboardShortcut("r", modifiers: .command)
+                    .help("Scan again (⌘R)")
+            }
+        }
+        .padding(.horizontal, Theme.Spacing.page)
+        .padding(.top, Theme.Spacing.headerTop)
+        .frame(minHeight: 36)
+    }
+
+    // MARK: - Disk
+
+    private var volumeName: String {
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        return (try? home.resourceValues(forKeys: [.volumeNameKey]))?.volumeName ?? "Macintosh HD"
+    }
+
+    private var diskCaption: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(viewModel.selectedCategory.displayName)
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                
-                Text(viewModel.selectedCategory.description)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-            
+            Text("\(volumeName), \(storageViewModel.formattedTotalCapacity)")
             Spacer()
-            
-            Text("\(viewModel.filteredCandidates.count) items")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+            freeSpaceText
         }
-        .padding()
+        .font(Theme.Typeface.caption)
+        .foregroundColor(Theme.mute)
+        .monospacedDigit()
     }
-    
-    private var toolbarView: some View {
-        HStack(spacing: 12) {
-            // Search field
-            HStack {
-                Image(systemName: "magnifyingglass")
-                    .foregroundColor(.secondary)
-                TextField("Search files...", text: $viewModel.searchText)
-                    .textFieldStyle(.plain)
-                
-                if !viewModel.searchText.isEmpty {
-                    Button(action: { viewModel.searchText = "" }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundColor(.secondary)
+
+    private var freeSpaceText: Text {
+        let now = Text(storageViewModel.formattedAvailableSpace).fontWeight(.semibold).foregroundColor(Theme.ink)
+            + Text(" free now")
+        let selected = selectedTotal
+        guard hasResults, selected > 0 else { return now }
+
+        // Items moved to the Trash keep their space until it is emptied.
+        let suffix = PreferencesService.shared.moveToTrashByDefault
+            ? " after cleanup and emptying the Trash"
+            : " after cleanup"
+        return now
+            + Text(", ")
+            + Text(formatBytes(storageViewModel.availableSpace + selected))
+                .fontWeight(.semibold).foregroundColor(Theme.accentText)
+            + Text(suffix)
+    }
+
+    // MARK: - Results
+
+    /// Everything ticked, including rows a search or filter is hiding: this is what the
+    /// review sheet will list.
+    private var selectedTotal: Int64 {
+        viewModel.selectedFiles.reduce(0) { $0 + $1.size }
+    }
+
+    private var foundTotal: Int64 {
+        viewModel.candidates.reduce(0) { $0 + $1.size }
+    }
+
+    /// One block per group heading, largest first.
+    private var blocks: [DiskBlock] {
+        viewModel.groupedCandidates
+            .filter { !$0.label.isEmpty }
+            .map { group in
+                DiskBlock(
+                    id: group.label,
+                    size: group.items.reduce(0) { $0 + $1.size },
+                    selected: viewModel.selectedSize(inGroup: group.label)
+                )
+            }
+            .sorted { $0.size > $1.size }
+    }
+
+    private var heroView: some View {
+        let selected = selectedTotal
+        let tickedCount = viewModel.selectedFiles.count
+
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(selected > 0
+                 ? "\(formatBytes(selected)) ready to remove"
+                 : "\(formatBytes(foundTotal)) can be removed")
+                .font(Theme.Typeface.headline)
+                .monospacedDigit()
+
+            Text(tickedCount == 0
+                 ? "Tick what you want to clear, or click a block below."
+                 : "\(tickedCount) of \(viewModel.candidates.count) items are ticked, out of \(formatBytes(foundTotal)) found."
+                    + (isLeftovers ? "" : " Anything your projects still use stays unticked."))
+                .font(Theme.Typeface.subheadline)
+                .foregroundColor(Theme.mute)
+                .padding(.top, 6)
+
+            diskCaption
+                .padding(.top, 24)
+
+            DiskBar(
+                total: storageViewModel.totalCapacity,
+                used: storageViewModel.usedSpace,
+                found: foundTotal,
+                selected: selected,
+                blocks: blocks,
+                onToggle: { viewModel.toggleGroupSelection($0.id) }
+            )
+            .padding(.top, 8)
+        }
+        .padding(.horizontal, Theme.Spacing.page)
+        .padding(.top, Theme.Spacing.heroTop)
+        .padding(.bottom, Theme.Spacing.heroBottom)
+    }
+
+    private var resultsView: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                heroView
+
+                if viewModel.filteredCandidates.isEmpty {
+                    noMatchesView
+                } else {
+                    columnHeadings
+
+                    ForEach(viewModel.groupedCandidates, id: \.label) { group in
+                        if group.label.isEmpty {
+                            candidateRows(for: group.items)
+                        } else {
+                            Section {
+                                if expandedGroups.contains(group.label) {
+                                    candidateRows(for: group.items)
+                                }
+                            } header: {
+                                groupHeader(label: group.label, items: group.items)
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
             }
-            .padding(6)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(6)
-            .frame(maxWidth: 300)
-            
-            Spacer()
-            
-            // Sort menu
-            Menu {
-                Picker("Sort By", selection: $viewModel.sortBy) {
-                    ForEach(CleanupCandidatesViewModel.SortOption.allCases, id: \.self) { option in
-                        Text(option.displayName).tag(option)
+        }
+        .onAppear { initializeGroupExpansionIfNeeded() }
+        .onChange(of: viewModel.groupedCandidates.map(\.label)) { _ in
+            initializeGroupExpansionIfNeeded()
+        }
+    }
+
+    private var columnHeadings: some View {
+        HStack(spacing: 0) {
+            SelectionBox(
+                state: viewModel.allSelected ? .on : viewModel.selectedCount > 0 ? .mixed : .off,
+                label: viewModel.allSelected ? "Deselect all items" : "Select all items",
+                action: { viewModel.toggleSelectAll() }
+            )
+            .frame(width: Column.checkbox, alignment: .leading)
+
+            Text("Item").frame(maxWidth: .infinity, alignment: .leading)
+            Text("If you remove it").frame(width: Column.risk, alignment: .leading)
+            Text("Selected").frame(width: Column.selected, alignment: .trailing)
+            Text("Size").frame(width: Column.size, alignment: .trailing)
+            Color.clear.frame(width: Column.drillDown, height: 1)
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundColor(Theme.mute)
+        .padding(.vertical, 7)
+        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        .padding(.horizontal, Theme.Spacing.page)
+    }
+
+    /// Defaults the first group to expanded and all others to collapsed, but only the
+    /// first time groups become available for this scan (so user toggles aren't reset
+    /// on every unrelated view update).
+    private func initializeGroupExpansionIfNeeded() {
+        guard !hasInitializedGroupExpansion else { return }
+        let labels = viewModel.groupedCandidates.map(\.label).filter { !$0.isEmpty }
+        guard !labels.isEmpty else { return }
+
+        if let firstLabel = labels.first {
+            expandedGroups = [firstLabel]
+        }
+        hasInitializedGroupExpansion = true
+    }
+
+    private func candidateRows(for items: [CleanupCandidateData]) -> some View {
+        ForEach(items) { candidate in
+            HStack(spacing: 0) {
+                CleanupCandidateRowView(
+                    candidate: candidate,
+                    onToggle: { viewModel.toggleSelection(for: candidate) }
+                )
+
+                // Drill-down button
+                NavigationLink(destination: CandidateDetailView(candidate: candidate, viewModel: viewModel)) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10))
+                        .foregroundColor(Theme.mute)
+                        .frame(width: Column.drillDown, height: 30, alignment: .trailing)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Details for \(candidate.name)")
+            }
+            .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+            .padding(.horizontal, Theme.Spacing.page)
+        }
+    }
+
+    private func groupHeader(label: String, items: [CleanupCandidateData]) -> some View {
+        let totalSize = items.reduce(Int64(0)) { $0 + $1.size }
+        let isExpanded = expandedGroups.contains(label)
+        let isFullySelected = viewModel.isGroupFullySelected(label)
+        let isPartiallySelected = viewModel.isGroupPartiallySelected(label)
+        let selectedSize = viewModel.selectedSize(inGroup: label)
+
+        return HStack(spacing: 0) {
+            // Select the whole group. Its own button, so ticking a group never
+            // collapses it and expanding never changes the selection.
+            SelectionBox(
+                state: isFullySelected ? .on : isPartiallySelected ? .mixed : .off,
+                label: isFullySelected ? "Deselect everything in \(label)" : "Select everything in \(label)",
+                action: { viewModel.toggleGroupSelection(label) }
+            )
+            .frame(width: Column.checkbox, alignment: .leading)
+
+            Button(action: { toggleGroupExpansion(label) }) {
+                HStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(Theme.mute)
+                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        Text(label)
+                            .font(Theme.Typeface.group)
+                            .lineLimit(1)
+                        Text("\(items.count)")
+                            .foregroundColor(Theme.mute)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    RiskMarker(level: viewModel.riskLevel(inGroup: label))
+                        .frame(width: Column.risk, alignment: .leading)
+
+                    // Once something in the group is ticked, show what that adds up to —
+                    // that is the number the user is deciding about.
+                    Text(selectedSize > 0 ? formatBytes(selectedSize) : "")
+                        .fontWeight(.semibold)
+                        .foregroundColor(Theme.accentText)
+                        .frame(width: Column.selected, alignment: .trailing)
+
+                    Text(formatBytes(totalSize))
+                        .frame(width: Column.size, alignment: .trailing)
+
+                    Color.clear.frame(width: Column.drillDown, height: 1)
+                }
+                .monospacedDigit()
+                .frame(minHeight: 38)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(isExpanded ? "expanded" : "collapsed")
+        }
+        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        .padding(.horizontal, Theme.Spacing.page)
+        .background(Theme.background)
+    }
+
+    private func toggleGroupExpansion(_ label: String) {
+        if expandedGroups.contains(label) {
+            expandedGroups.remove(label)
+        } else {
+            expandedGroups.insert(label)
+        }
+    }
+
+    private var noMatchesView: some View {
+        VStack(spacing: 10) {
+            Text("No items found")
+                .font(Theme.Typeface.group)
+            Text("No cleanup candidates matched the current search or filters.")
+                .foregroundColor(Theme.mute)
+            Button("Clear Filters") {
+                viewModel.clearFilters()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(Theme.Spacing.page)
+    }
+
+    // MARK: - Before the first scan
+
+    private var firstScanView: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(isLeftovers ? "Find what removed apps left behind" : "Find what’s safe to clear")
+                        .font(.system(size: 40, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text((isLeftovers
+                          ? "The scan looks under your Library for data belonging to apps that are no longer installed. "
+                          : "The scan looks through app caches, old developer tools and simulators. ")
+                         + "It only reads. Nothing is removed until you choose it.")
+                        .font(.system(size: 15))
+                        .foregroundColor(Theme.mute)
+                        .frame(maxWidth: 560, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 10)
+
+                    Button("Scan this Mac") { startScan() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .keyboardShortcut(.defaultAction)
+                        .padding(.top, 26)
+
+                    diskCaption
+                        .padding(.top, 52)
+                    DiskBar(total: storageViewModel.totalCapacity, used: storageViewModel.usedSpace)
+                        .padding(.top, 8)
+
+                    Text("Every item tells you what removing it costs")
+                        .font(Theme.Typeface.group)
+                        .padding(.top, 44)
+                        .padding(.bottom, 14)
+
+                    HStack(alignment: .top, spacing: 28) {
+                        riskExplanation(.safe, "Scratch data. Ticked for you.")
+                        riskExplanation(.moderate, "Your tools download or rebuild it. Costs time, not work.")
+                        riskExplanation(.risky, "Could remove a device, an install or your settings. Never ticked for you.")
+                    }
+
+                    if !isLeftovers {
+                        projectFoldersShortcut
+                            .padding(.top, 24)
                     }
                 }
-                
-                Divider()
-                
-                Toggle("Ascending", isOn: $viewModel.sortAscending)
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.up.arrow.down")
-                    Text("Sort")
-                }
-            }
-            .frame(width: 80)
-            
-            // Filter button
-            Button(action: { showingFilters.toggle() }) {
-                HStack(spacing: 4) {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                    Text("Filter")
-                }
-            }
-            .popover(isPresented: $showingFilters) {
-                FilterPopoverView(viewModel: viewModel)
-            }
-            
-            // Re-run the scan. Sizes and pins go stale as soon as a build runs or a
-            // cleanup completes, and until now the only way to rescan was to leave the
-            // page and come back.
-            Button(action: { startScan() }) {
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.clockwise")
-                    Text("Rescan")
-                }
-            }
-            .disabled(viewModel.isLoading)
-            .keyboardShortcut("r", modifiers: .command)
-            .help("Scan again (⌘R)")
-
-            // Select all checkbox
-            Button(action: { viewModel.toggleSelectAll() }) {
-                HStack(spacing: 4) {
-                    Image(systemName: viewModel.allSelected ? "checkmark.square.fill" : "square")
-                    Text(viewModel.allSelected ? "Deselect All" : "Select All")
-                }
-            }
-            .disabled(viewModel.filteredCandidates.isEmpty)
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 8)
-    }
-    
-    /// Explains the dots once, at the top, so a row never has to.
-    private var riskLegendView: some View {
-        HStack(spacing: 16) {
-            ForEach(CleanupCandidateData.RiskLevel.allCases, id: \.self) { level in
-                HStack(spacing: 5) {
-                    RiskDot(level: level)
-                    Text(level.label)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                .help(level.explanation)
-            }
-
-            Spacer()
-
-            Text("Only green and superseded amber items are ticked for you")
-                .font(.caption2)
-                .foregroundColor(.secondary)
-
-            if viewModel.selectedCategory == .caches {
-                Divider().frame(height: 12)
-                projectFoldersShortcut
+                .frame(maxWidth: 760, alignment: .leading)
+                .padding(Theme.Spacing.page)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: geometry.size.height)
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 6)
-        .background(Color(NSColor.controlBackgroundColor).opacity(0.5))
     }
+
+    private func riskExplanation(_ level: CleanupCandidateData.RiskLevel, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            RiskMarker(level: level, showsText: false)
+                .padding(.top, 3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(level.label)
+                    .font(Theme.Typeface.group)
+                Text(detail)
+                    .foregroundColor(Theme.mute)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Project folders
 
     /// Opens the project folders picker from the page whose results depend on it.
     ///
@@ -235,190 +533,34 @@ struct CleanupCandidatesView: View {
                      ? "Guessing project folders"
                      : "\(projectFolders.count) project folder\(projectFolders.count == 1 ? "" : "s")")
             }
-            .font(.caption)
+            .font(Theme.Typeface.caption)
         }
         .buttonStyle(.borderless)
-        .foregroundColor(projectFolders.isEmpty ? .orange : .secondary)
+        .foregroundColor(projectFolders.isEmpty ? Theme.regenerates : Theme.mute)
         .help(projectFolders.isEmpty
               ? "No folders set — the app guesses where your code lives, so a version pinned by a project it cannot find may be offered for deletion. Click to choose."
               : projectFolders.map { ($0 as NSString).abbreviatingWithTildeInPath }.joined(separator: "\n"))
     }
 
-    private var fileListView: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 1, pinnedViews: [.sectionHeaders]) {
-                ForEach(viewModel.groupedCandidates, id: \.label) { group in
-                    if !group.label.isEmpty {
-                        Section {
-                            if expandedGroups.contains(group.label) {
-                                candidateRows(for: group.items)
-                            }
-                        } header: {
-                            groupHeader(label: group.label, items: group.items)
-                        }
-                    } else {
-                        candidateRows(for: group.items)
-                    }
-                }
-            }
-        }
-        .onAppear { initializeGroupExpansionIfNeeded() }
-        .onChange(of: viewModel.groupedCandidates.map(\.label)) { _ in
-            initializeGroupExpansionIfNeeded()
-        }
-    }
-    
-    /// Defaults the first group to expanded and all others to collapsed, but only the
-    /// first time groups become available for this scan (so user toggles aren't reset
-    /// on every unrelated view update).
-    private func initializeGroupExpansionIfNeeded() {
-        guard !hasInitializedGroupExpansion else { return }
-        let labels = viewModel.groupedCandidates.map(\.label).filter { !$0.isEmpty }
-        guard !labels.isEmpty else { return }
-        
-        if let firstLabel = labels.first {
-            expandedGroups = [firstLabel]
-        }
-        hasInitializedGroupExpansion = true
-    }
-    
-    private func candidateRows(for items: [CleanupCandidateData]) -> some View {
-        ForEach(items) { candidate in
-            HStack(spacing: 0) {
-                CleanupCandidateRowView(
-                    candidate: candidate,
-                    onToggle: { viewModel.toggleSelection(for: candidate) }
-                )
-                
-                // Drill-down button
-                NavigationLink(destination: CandidateDetailView(candidate: candidate, viewModel: viewModel)) {
-                    Image(systemName: "chevron.right")
-                        .foregroundColor(.secondary)
-                        .padding(.horizontal, 12)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-    
-    private func groupHeader(label: String, items: [CleanupCandidateData]) -> some View {
-        let totalSize = items.reduce(Int64(0)) { $0 + $1.size }
-        let isExpanded = expandedGroups.contains(label)
-        let isFullySelected = viewModel.isGroupFullySelected(label)
-        let isPartiallySelected = viewModel.isGroupPartiallySelected(label)
-        let selectedSize = viewModel.selectedSize(inGroup: label)
+    // MARK: - Scanning
 
-        return HStack(spacing: 8) {
-            // Select the whole group. Its own button, so ticking a group never
-            // collapses it and expanding never changes the selection.
-            Button(action: { viewModel.toggleGroupSelection(label) }) {
-                Image(systemName: groupCheckboxSymbol(full: isFullySelected, partial: isPartiallySelected))
-                    .font(.title3)
-                    .foregroundColor(isFullySelected || isPartiallySelected ? .blue : .secondary)
-                    .frame(width: 20)
-            }
-            .buttonStyle(.plain)
-            .help(isFullySelected ? "Deselect everything in \(label)" : "Select everything in \(label)")
-
-            RiskDot(level: viewModel.riskLevel(inGroup: label), diameter: 9)
-
-            Button(action: { toggleGroupExpansion(label) }) {
-                HStack {
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-
-                    Text(label)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-
-                    Text("(\(items.count))")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-
-                    Spacer()
-
-                    // Once something in the group is ticked, show what that adds up to —
-                    // that is the number the user is deciding about.
-                    if selectedSize > 0 {
-                        Text(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file))
-                            .font(.caption)
-                            .fontWeight(.semibold)
-                            .foregroundColor(.blue)
-                        Text("of")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-
-                    Text(ByteCountFormatter.string(fromByteCount: totalSize, countStyle: .file))
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundColor(.secondary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal)
-        .padding(.vertical, 6)
-        .background(Color(NSColor.windowBackgroundColor))
-    }
-
-    private func groupCheckboxSymbol(full: Bool, partial: Bool) -> String {
-        if full { return "checkmark.square.fill" }
-        if partial { return "minus.square.fill" }
-        return "square"
-    }
-    
-    private func toggleGroupExpansion(_ label: String) {
-        if expandedGroups.contains(label) {
-            expandedGroups.remove(label)
-        } else {
-            expandedGroups.insert(label)
-        }
-    }
-    
-    private var emptyStateView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "checkmark.circle")
-                .font(.system(size: 48))
-                .foregroundColor(.green)
-            
-            Text("No items found")
-                .font(.headline)
-            
-            Text(viewModel.isLoading ? "Loading cleanup candidates…" : "No cleanup candidates matched the current category or filters.")
-                .font(.caption)
-                .foregroundColor(.secondary)
-            
-            if !viewModel.searchText.isEmpty || !viewModel.selectedFileTypes.isEmpty || viewModel.minSize > 0 {
-                Button("Clear Filters") {
-                    viewModel.clearFilters()
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding()
-    }
-    
     private var loadingView: some View {
         VStack(spacing: 16) {
             RotatingMagnifierView()
-            
+
             ProgressView(value: viewModel.loadingProgress, total: 1.0)
                 .progressViewStyle(.linear)
                 .frame(width: 300)
-            
+
             Text(viewModel.loadingMessage.isEmpty ? "Scanning for caches..." : viewModel.loadingMessage)
-                .font(.headline)
-                .foregroundColor(.secondary)
-            
+                .font(Theme.Typeface.group)
+                .foregroundColor(Theme.mute)
+
             Text("\(Int(viewModel.loadingProgress * 100))%")
-                .font(.caption)
-                .foregroundColor(.secondary)
+                .font(Theme.Typeface.caption)
+                .foregroundColor(Theme.mute)
                 .monospacedDigit()
-            
+
             Button("Cancel") {
                 viewModel.cancelScan()
             }
@@ -441,7 +583,7 @@ struct RotatingMagnifierView: View {
             
             Image(systemName: "magnifyingglass")
                 .font(.system(size: orbitSize))
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.accent)
                 // Counter-rotate so the glyph itself never spins, only its position orbits
                 .rotationEffect(.degrees(isOrbiting ? -360 : 0))
                 .offset(y: -orbitRadius)
@@ -473,170 +615,111 @@ private extension CleanupCandidatesView {
     }
 
     var footerView: some View {
-        HStack {
-            if viewModel.selectedCount > 0 {
-                HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.blue)
-                    
-                    Text("\(viewModel.selectedCount) items selected")
-                        .font(.subheadline)
-                    
-                    Text("•")
-                        .foregroundColor(.secondary)
-                    
-                    Text(viewModel.formattedSelectedSize)
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                }
-            } else {
-                Text("Select items to clean up")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
-            
+        HStack(spacing: 16) {
+            Text("You’ll review the full list before anything is removed.")
+                .foregroundColor(Theme.mute)
+
             Spacer()
-            
-            Button("Clean Up Selected") {
+
+            if viewModel.selectedCategory == .caches {
+                projectFoldersShortcut
+            }
+
+            Button(viewModel.selectedCount == 0
+                   ? "Nothing selected"
+                   : "Review and clean up \(formatBytes(selectedTotal))") {
                 showingPreview = true
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(viewModel.selectedCount == 0)
-            .sheet(isPresented: $showingProjectFoldersPrompt) {
-            ProjectFoldersPrompt(initialFolders: projectFolders) { chosen in
-                let preferences = PreferencesService.shared
-                // Recorded even when declined: that is an answer, and re-asking on every
-                // scan would be worse than guessing.
-                preferences.hasPromptedForProjectFolders = true
-
-                if let chosen {
-                    preferences.projectFolders = chosen
-                    projectFolders = chosen
-                }
-
-                // Pins decide which rows are pre-ticked, so a change has to re-scan —
-                // except on a first run that was declined, where there is nothing yet.
-                if chosen != nil || viewModel.candidates.isEmpty {
-                    Task { await viewModel.loadCandidates() }
-                }
-            }
         }
-        .sheet(isPresented: $showingPreview) {
-                CleanupPreviewView(selectedFiles: viewModel.selectedFiles) { cleanedPaths in
-                    // Remove cleaned files from list instantly
-                    viewModel.removeCleanedFiles(cleanedPaths)
-                    // Refresh disk space
-                    Task {
-                        await storageViewModel.refreshDiskSpace()
-                    }
-                }
-            }
-        }
-        .padding()
+        .padding(.horizontal, Theme.Spacing.page)
+        .padding(.vertical, 14)
+        .background(Theme.background)
+        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
     }
 }
 
 struct CleanupCandidateRowView: View {
     let candidate: CleanupCandidateData
     let onToggle: () -> Void
-    
+
     var body: some View {
-        HStack(spacing: 12) {
-            // Checkbox - separate button
-            Button(action: onToggle) {
-                Image(systemName: candidate.isSelected ? "checkmark.square.fill" : "square")
-                    .font(.title3)
-                    .foregroundColor(candidate.isSelected ? .blue : .secondary)
-                    .frame(width: 20)
-            }
-            .buttonStyle(.plain)
+        HStack(spacing: 0) {
+            SelectionBox(
+                state: candidate.isSelected ? .on : .off,
+                label: "Select \(candidate.name)",
+                action: onToggle
+            )
+            .frame(width: Column.checkbox, alignment: .leading)
 
-            RiskDot(level: candidate.riskLevel)
-
-            // File icon
-            Image(systemName: candidate.fileType.iconName)
-                .font(.title3)
-                .foregroundColor(.blue)
-                .frame(width: 24)
-            
-            // File info
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(candidate.name)
-                    .font(.subheadline)
                     .lineLimit(1)
-                
-                Text(candidate.path)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
+                    .truncationMode(.middle)
 
                 // Why this row is or is not checked — a superseded version, a pinned
                 // one, or a path we could not read without Full Disk Access.
-                if let note = candidate.safetyNote {
-                    HStack(spacing: 4) {
-                        Image(systemName: safetyNoteIcon)
-                        Text(note)
-                    }
-                    .font(.caption2)
-                    .foregroundColor(safetyNoteColor)
-                    .lineLimit(1)
-                }
-            }
-
-            Spacer()
-
-            // Metadata
-            VStack(alignment: .trailing, spacing: 2) {
                 HStack(spacing: 4) {
-                    if candidate.isPartialSize {
-                        Text("≥")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .help("Measurement hit its time budget — the real size is larger")
+                    if let icon = noteIcon {
+                        Image(systemName: icon)
                     }
-                    Text(candidate.needsFullDiskAccess ? "—" : candidate.formattedSize)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
+                    Text(candidate.safetyNote ?? (candidate.path as NSString).abbreviatingWithTildeInPath)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
+                .font(Theme.Typeface.caption)
+                .foregroundColor(noteColor)
+            }
+            .padding(.leading, 18)
+            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Text(candidate.relativeAccessedDate)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                .frame(minWidth: 120, alignment: .trailing)
-                
-                // Type badge
-                Text(candidate.fileType.displayName)
-                    .font(.caption)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Color.blue.opacity(0.1))
-                    .foregroundColor(.blue)
-                    .cornerRadius(4)
-                    .frame(minWidth: 80)
+            RiskMarker(level: candidate.riskLevel)
+                .frame(width: Column.risk, alignment: .leading)
+
+            Text(candidate.isSelected ? size : "")
+                .fontWeight(.semibold)
+                .foregroundColor(Theme.accentText)
+                .frame(width: Column.selected, alignment: .trailing)
+
+            Text(size)
+                .frame(width: Column.size, alignment: .trailing)
+                .help(candidate.isPartialSize ? "Measurement hit its time budget — the real size is larger" : "")
+        }
+        .monospacedDigit()
+        .padding(.vertical, 7)
+        .contentShape(Rectangle())
+        .help("""
+        \(candidate.name)
+        Path: \(candidate.path)
+        Size: \(candidate.formattedSize)
+        Type: \(candidate.fileType.displayName)
+        Last accessed: \(candidate.relativeAccessedDate)
+        """)
+        .contextMenu {
+            Button(action: { showInFinder(path: candidate.path) }) {
+                Label("Show in Finder", systemImage: "folder")
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(candidate.isSelected ? Color.blue.opacity(0.05) : Color.clear)
-            .background(Color(NSColor.controlBackgroundColor))
-            .help("\(candidate.name)\n\nPath: \(candidate.path)\nSize: \(candidate.formattedSize)")
-            .contextMenu {
-                Button(action: { showInFinder(path: candidate.path) }) {
-                    Label("Show in Finder", systemImage: "folder")
-                }
-            }
+        }
     }
-    
-    private var safetyNoteIcon: String {
+
+    private var size: String {
+        if candidate.needsFullDiskAccess { return "—" }
+        return (candidate.isPartialSize ? "≥ " : "") + candidate.formattedSize
+    }
+
+    private var noteIcon: String? {
         if candidate.needsFullDiskAccess { return "lock.fill" }
         if !candidate.referencedBy.isEmpty { return "pin.fill" }
         if candidate.requiresAdmin { return "key.fill" }
-        return candidate.isSelected ? "checkmark.seal" : "info.circle"
+        return nil
     }
 
-    private var safetyNoteColor: Color {
-        if candidate.needsFullDiskAccess { return .orange }
-        if !candidate.referencedBy.isEmpty { return .orange }
-        return .secondary
+    private var noteColor: Color {
+        if candidate.needsFullDiskAccess || !candidate.referencedBy.isEmpty { return Theme.regenerates }
+        return Theme.mute
     }
 
     private func showInFinder(path: String) {
