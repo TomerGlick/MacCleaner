@@ -1,22 +1,5 @@
 import SwiftUI
 
-/// One traffic-light dot. Size is the only thing that varies between a row and a heading.
-struct RiskDot: View {
-    let level: CleanupCandidateData.RiskLevel
-    var diameter: CGFloat = 8
-
-    var body: some View {
-        Circle()
-            .fill(level.color)
-            .frame(width: diameter, height: diameter)
-            // A ring keeps yellow and green apart for a red-green colour-blind viewer,
-            // and keeps any dot visible against both light and dark backgrounds.
-            .overlay(Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 0.5))
-            .help("\(level.label) — \(level.explanation)")
-            .accessibilityLabel(level.label)
-    }
-}
-
 /// Widths shared by the column headings and every row, so they stay lined up.
 private enum Column {
     static let checkbox: CGFloat = 28
