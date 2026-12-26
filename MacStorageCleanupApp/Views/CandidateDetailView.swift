@@ -43,7 +43,7 @@ struct CandidateDetailView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Pinned by \(candidate.referencedBy.count) project file(s)", systemImage: "pin.fill")
                         .font(.subheadline)
-                        .foregroundColor(.orange)
+                        .foregroundColor(Theme.regenerates)
 
                     ForEach(candidate.referencedBy, id: \.self) { reference in
                         Button {
@@ -68,7 +68,7 @@ struct CandidateDetailView: View {
                     systemImage: "lock.fill"
                 )
                 .font(.caption)
-                .foregroundColor(.orange)
+                .foregroundColor(Theme.regenerates)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal)
                 .padding(.bottom, 8)
@@ -99,7 +99,7 @@ struct CandidateDetailView: View {
                         }
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .tint(Theme.review)
                 }
             }
             .padding(.horizontal)
@@ -276,12 +276,12 @@ struct SubItemRow: View {
         HStack(spacing: 12) {
             Button(action: { item.isSelected.toggle() }) {
                 Image(systemName: item.isSelected ? "checkmark.square.fill" : "square")
-                    .foregroundColor(item.isSelected ? .blue : .secondary)
+                    .foregroundColor(item.isSelected ? Theme.accentText : Theme.mute)
             }
             .buttonStyle(.plain)
             
             Image(systemName: "folder.fill")
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.mute)
             
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)

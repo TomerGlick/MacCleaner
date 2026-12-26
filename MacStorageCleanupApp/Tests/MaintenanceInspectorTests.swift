@@ -205,7 +205,6 @@ final class MaintenanceInspectorTests: XCTestCase {
 
     func testDatabaseTaskIsEmptyWhenTheDatabaseIsAbsent() {
         XCTAssertTrue(inspector.quarantineHistory().isEmpty)
-        XCTAssertTrue(inspector.notificationHistory().isEmpty)
     }
 
     func testCountsOnlyRowsOlderThanTheCutoffInAppleEpoch() throws {
@@ -246,17 +245,6 @@ final class MaintenanceInspectorTests: XCTestCase {
         """)
 
         XCTAssertEqual(inspector.quarantineHistory().itemCount, 1)
-    }
-
-    func testAnUnreadableGroupContainerDoesNotBlameFullDiskAccess() {
-        let groupContainer = URL(fileURLWithPath: "/Users/someone/Library/Group Containers/group.com.apple.usernoted/db2/db")
-        let ordinary = URL(fileURLWithPath: "/Users/someone/Library/Preferences/com.apple.LaunchServices.QuarantineEventsV2")
-
-        XCTAssertFalse(
-            MaintenanceInspector.unreadableNote(for: groupContainer).contains("Full Disk Access"),
-            "Full Disk Access does not open another app's group container, so it must not be offered as the fix"
-        )
-        XCTAssertTrue(MaintenanceInspector.unreadableNote(for: ordinary).contains("Full Disk Access"))
     }
 
     private func runSQL(_ database: URL, _ statement: String) throws {

@@ -2,7 +2,7 @@ import Foundation
 import AppKit
 import ServiceManagement
 
-/// Installs and talks to the root helper that runs `purge`.
+/// Installs and talks to the root helper that runs `purge` and flushes the DNS cache.
 ///
 /// Registration asks for administrator rights once. macOS then shows the helper
 /// under System Settings → General → Login Items, where the user can disable it.
@@ -113,7 +113,7 @@ class PrivilegedHelperService: ObservableObject {
         alert.messageText = "Free up memory without a password?"
         alert.informativeText = """
         Mac Storage Cleanup can install a small helper that flushes inactive and cached \
-        memory for the Free RAM button. The helper runs one system command and nothing else.
+        memory for the Free RAM button. The helper can also flush the DNS cache, and does nothing else.
 
         Installing asks for your administrator password once. You can remove it any time \
         in Preferences › General, or switch it off in System Settings › General › Login Items.
@@ -181,6 +181,49 @@ class PrivilegedHelperService: ObservableObject {
                     resumer.finish(.failure(HelperError.commandFailed(message ?? "Could not free memory.")))
                 }
             }
+        }
+    }
+
+    /// Flushes through the helper when an up-to-date one is already installed. Returns
+    /// false otherwise, without installing anything, so the caller can ask for a password.
+    func flushDNSCacheIfAvailable() async throws -> Bool {
+        refreshStatus()
+        guard isInstalled, await installedVersion() == PrivilegedHelperConstants.dnsHelperVersion else {
+            return false
+        }
+
+        let connection = currentConnection()
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let resumer = SingleResume(continuation: continuation)
+            let remote = connection.remoteObjectProxyWithErrorHandler { error in
+                resumer.finish(.failure(HelperError.connectionFailed(error.localizedDescription)))
+            }
+            guard let proxy = remote as? PrivilegedHelperProtocol else {
+                resumer.finish(.failure(HelperError.connectionFailed("Unexpected helper interface.")))
+                return
+            }
+            proxy.flushDNSCache { success, message in
+                resumer.finish(success
+                    ? .success(())
+                    : .failure(HelperError.commandFailed(message ?? "Could not flush the DNS cache.")))
+            }
+        }
+        return true
+    }
+
+    /// Nil when the helper cannot be reached.
+    private func installedVersion() async -> String? {
+        let connection = currentConnection()
+        return await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+            // Exactly one of the two handlers runs for a message that expects a reply.
+            let remote = connection.remoteObjectProxyWithErrorHandler { _ in
+                continuation.resume(returning: nil)
+            }
+            guard let proxy = remote as? PrivilegedHelperProtocol else {
+                continuation.resume(returning: nil)
+                return
+            }
+            proxy.helperVersion { continuation.resume(returning: $0) }
         }
     }
 

@@ -67,17 +67,22 @@ groups it under the app it belonged to.
 
 ### 🔧 Maintenance
 Stale system state that no amount of cache cleaning will reach. Every job looks first and
-shows what it found before anything is removed, and every job works inside your own Library
-without ever asking for administrator rights.
+shows what it found before anything is removed. Only flushing the DNS cache asks for
+administrator rights.
+
+- **DNS Cache** — flushes cached website addresses
+- **Unused Languages** — removes app translations for languages you do not keep. You choose
+  the languages; the default is your system's preferred languages plus English. Only an
+  app's own `Contents/Resources` is touched, its code signature is checked before and after,
+  and the files are put back if removal would break it. Apple apps, App Store installs and
+  open apps are skipped. macOS may require you to allow this app under Privacy & Security →
+  App Management. Updating or reinstalling an app brings its languages back
 
 - **Saved Window State** — window layouts kept for apps you have not opened in a month
 - **Broken Launch Agents** — background-job definitions whose program is no longer on disk.
   An agent that names a bare command rather than a path is left alone, because launchd
   resolves those against its own search path and we cannot reproduce that
 - **Download History** — Gatekeeper's record of where downloaded files came from
-- **Notification History** — delivered notifications older than a month. On macOS 15 and
-  later this database lives in a group container that no app can read and no permission
-  unlocks, and the task says exactly that rather than sending you to Full Disk Access
 - **Finder Metadata** — the `.DS_Store` files Finder scatters through your folders. This one
   walks your home directory, so it waits to be asked rather than running when the tab opens,
   and stops with a partial answer rather than hanging
@@ -179,7 +184,7 @@ and a shortcut to the project folders that decide which versions are protected.
 ## 🚀 Installation
 
 ### Requirements
-- macOS 13.0 (Ventura) or later
+- macOS 15.6 (Sequoia) or later
 - Xcode 15.0 or later (for building from source)
 
 ### Building from Source

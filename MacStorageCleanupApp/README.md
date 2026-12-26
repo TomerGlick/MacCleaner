@@ -11,7 +11,7 @@ This is the macOS application UI for the Mac Storage Cleanup utility.
 
 ## Requirements
 
-- macOS 13.0 or later
+- macOS 15.6 or later
 - Xcode 15.0 or later
 
 ## Building

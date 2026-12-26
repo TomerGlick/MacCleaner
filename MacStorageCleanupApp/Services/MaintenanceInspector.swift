@@ -139,34 +139,6 @@ struct MaintenanceInspector {
         )
     }
 
-    func notificationHistory() -> MaintenanceReport {
-        guard let database = Self.notificationDatabase(home: home, fileManager: fileManager) else {
-            return .empty(.notificationHistory, note: "Notification Centre keeps no history on this Mac.")
-        }
-        return databaseReport(
-            taskID: .notificationHistory,
-            database: database,
-            table: "record",
-            column: "delivered_date",
-            emptyNote: "Notification Centre keeps no history here.",
-            unit: "delivered notification"
-        )
-    }
-
-    /// Notification Centre moved house in macOS 15. Both addresses are checked, so a newer
-    /// system is not reported as having no history at all.
-    static func notificationDatabase(home: URL, fileManager: FileManager) -> URL? {
-        let groupDatabase = home.appendingPathComponent("Library/Group Containers/group.com.apple.usernoted/db2/db")
-        if fileManager.fileExists(atPath: groupDatabase.path) { return groupDatabase }
-
-        guard let darwinDirectory = ProcessInfo.processInfo.environment["TMPDIR"].map({ ($0 as NSString).deletingLastPathComponent }) else {
-            return nil
-        }
-        let legacy = URL(fileURLWithPath: darwinDirectory)
-            .appendingPathComponent("com.apple.notificationcenter/db2/db")
-        return fileManager.fileExists(atPath: legacy.path) ? legacy : nil
-    }
-
     private func databaseReport(
         taskID: MaintenanceTaskID,
         database: URL,
@@ -182,13 +154,13 @@ struct MaintenanceInspector {
             return .empty(taskID, note: "The sqlite3 tool is missing, so this cannot be read.")
         }
         guard let threshold = Self.storedCutoff(database: database, table: table, column: column, cutoff: cutoff) else {
-            return .empty(taskID, note: Self.unreadableNote(for: database))
+            return .empty(taskID, note: Self.unreadableNote)
         }
 
         let countQuery = "SELECT count(*) FROM \(table) WHERE \(column) IS NOT NULL AND \(column) < \(threshold);"
         guard let output = Self.querySQLite(database: database, statement: countQuery),
               let rows = Int(output.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            return .empty(taskID, note: Self.unreadableNote(for: database))
+            return .empty(taskID, note: Self.unreadableNote)
         }
         guard rows > 0 else {
             return .empty(taskID, note: "Nothing older than a month.")
@@ -312,18 +284,7 @@ struct MaintenanceInspector {
         return MaintenanceReport(taskID: .legacyLoginItems, findings: findings, reclaimableBytes: 0, note: note)
     }
 
-    /// Why a database could not be read.
-    ///
-    /// Another app's group container is not covered by Full Disk Access — macOS 15 moved
-    /// Notification Centre's database into one and no permission a user can grant opens it
-    /// again. Telling them to go and switch on a permission they may already have, for a
-    /// door it does not unlock, is worse than saying nothing.
-    static func unreadableNote(for database: URL) -> String {
-        if database.path.contains("/Group Containers/") {
-            return "macOS does not let other apps read this database, and no permission changes that."
-        }
-        return "Could not read the database. Grant Full Disk Access, or close the app that has it open."
-    }
+    static let unreadableNote = "Could not read the database. Grant Full Disk Access, or close the app that has it open."
 
     // MARK: - SQLite
 
@@ -332,8 +293,8 @@ struct MaintenanceInspector {
     /// The same instant expressed the way the table already expresses time.
     ///
     /// These are Apple's private databases and the epoch is not documented or stable:
-    /// quarantine records use Apple's 2001 reference date, and Notification Centre has been
-    /// seen storing Unix time. Assuming the wrong one does not fail loudly — it silently
+    /// quarantine records use Apple's 2001 reference date, and other system databases
+    /// store Unix time. Assuming the wrong one does not fail loudly — it silently
     /// makes the cutoff match every row in the table and deletes the lot. So the epoch is
     /// read off the data instead of assumed: no timestamp in Apple's epoch can be as large
     /// as a present-day Unix timestamp.

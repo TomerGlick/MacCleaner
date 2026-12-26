@@ -136,6 +136,11 @@ class PreferencesService {
         set { updatePreference(\.scanProjectBuildArtifacts, value: newValue) }
     }
     
+    var keptLanguages: [String] {
+        get { loadPreferences().keptLanguages }
+        set { updatePreference(\.keptLanguages, value: newValue) }
+    }
+
     // MARK: - Validation
     
     /// Validates preferences and returns corrected version if needed

@@ -80,7 +80,7 @@ struct CleanupProgressView: View {
                 // Percentage
                 Text(viewModel.percentageText)
                     .font(.system(size: 48, weight: .bold, design: .rounded))
-                    .foregroundColor(.blue)
+                    .foregroundColor(Theme.mute)
                 
                 // Progress bar
                 ProgressView(value: viewModel.progress, total: 1.0)
@@ -120,7 +120,7 @@ struct CleanupProgressView: View {
                     icon: "arrow.down.circle.fill",
                     label: "Space Freed",
                     value: viewModel.formattedSpaceFreed,
-                    valueColor: .green
+                    valueColor: Theme.safe
                 )
             }
             
@@ -128,11 +128,11 @@ struct CleanupProgressView: View {
             if viewModel.errorCount > 0 {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundColor(.orange)
+                        .foregroundColor(Theme.regenerates)
                     
                     Text("\(viewModel.errorCount) error\(viewModel.errorCount == 1 ? "" : "s") encountered")
                         .font(.subheadline)
-                        .foregroundColor(.orange)
+                        .foregroundColor(Theme.regenerates)
                 }
             }
             
@@ -177,7 +177,7 @@ private struct StatView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.mute)
                 .font(.title3)
             
             VStack(alignment: .leading, spacing: 2) {

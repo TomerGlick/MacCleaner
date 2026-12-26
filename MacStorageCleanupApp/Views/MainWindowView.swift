@@ -24,63 +24,26 @@ struct MainWindowView: View {
     
     var body: some View {
         NavigationSplitView {
-            // Sidebar with app title
             VStack(spacing: 0) {
-                // App title header
-                HStack {
-                    Image(systemName: "internaldrive.fill")
-                        .font(.title2)
-                        .foregroundColor(.blue)
-                    Text("Mac Storage Cleanup")
-                        .font(.headline)
-                        .fontWeight(.semibold)
-                }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(NSColor.controlBackgroundColor))
-                
-                Divider()
-                
-                // Sidebar list
                 List(selection: $selectedTab) {
-                    // Cleanup leads: it is what the app is for. Storage analysis explains
-                    // the problem, but reclaiming space is the reason anyone opened this.
-                    Section("Cleanup") {
-                        Label("Cleanup Candidates", systemImage: "trash")
-                            .tag(MainTab.cleanup)
-
-                        // Leftovers are a different question from caches — not "what can I
-                        // clear", but "what is still here for software I removed" — so they
-                        // get their own entry instead of another group in the cache list.
-                        Label("Leftovers", systemImage: "questionmark.folder")
-                            .tag(MainTab.leftovers)
+                    // Cleanup leads: it is what the app is for.
+                    Section("Free up space") {
+                        sidebarRow("Cleanup", icon: "trash", tab: .cleanup)
+                        // Leftovers answer a different question from caches: what is still
+                        // here for software that was removed.
+                        sidebarRow("Leftovers", icon: "folder.badge.minus", tab: .leftovers)
+                        sidebarRow("Maintenance", icon: "wrench.and.screwdriver", tab: .maintenance)
                     }
 
-                    Section("System") {
-                        Label("Maintenance", systemImage: "wrench.and.screwdriver")
-                            .tag(MainTab.maintenance)
-                    }
-
-                    Section("Overview") {
-                        Label("Storage", systemImage: "internaldrive")
-                            .tag(MainTab.storage)
-                        
-                        Label("Files", systemImage: "folder")
-                            .tag(MainTab.files)
-                    }
-                    
-                    Section("Management") {
-                        Label("Applications", systemImage: "app")
-                            .tag(MainTab.applications)
-                        
-                        Label("Backups", systemImage: "archivebox")
-                            .tag(MainTab.backups)
+                    Section("Explore") {
+                        sidebarRow("Storage", icon: "internaldrive", tab: .storage)
+                        sidebarRow("Files", icon: "doc", tab: .files)
+                        sidebarRow("Applications", icon: "square.grid.2x2", tab: .applications)
+                        sidebarRow("Backups", icon: "archivebox", tab: .backups)
                     }
                 }
-                
-                Spacer()
-                
-                Divider()
+                .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
 
                 // Shown only when there is actually a newer release, so the sidebar stays
                 // quiet the rest of the time.
@@ -105,7 +68,7 @@ struct MainWindowView: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.accentColor)
+                        .background(Theme.accent)
                         .cornerRadius(8)
                     }
                     .buttonStyle(.plain)
@@ -124,6 +87,7 @@ struct MainWindowView: View {
                 .buttonStyle(.plain)
                 .padding()
             }
+            .background(Theme.sidebar)
             .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 250)
         } detail: {
             // Main content based on selected tab
@@ -147,10 +111,13 @@ struct MainWindowView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button(action: {
-                        showingScanView = true
-                    }) {
-                        Label("Scan Storage", systemImage: "magnifyingglass")
+                    // Cleanup and Leftovers have their own Rescan.
+                    if selectedTab != .cleanup && selectedTab != .leftovers {
+                        Button(action: {
+                            showingScanView = true
+                        }) {
+                            Label("Scan Storage", systemImage: "magnifyingglass")
+                        }
                     }
                 }
             }
@@ -176,6 +143,12 @@ struct MainWindowView: View {
         }
     }
     
+    private func sidebarRow(_ title: String, icon: String, tab: MainTab) -> some View {
+        Label(title, systemImage: icon)
+            .frame(minHeight: 24)
+            .tag(tab)
+    }
+
     private func showErrorAlert(_ error: AppError) {
         // This would typically use a custom alert system
         // For now, we'll just dismiss the error
@@ -183,87 +156,15 @@ struct MainWindowView: View {
     }
     
     // MARK: - Storage View
-    
+
     private var storageView: some View {
-        VStack(spacing: 0) {
-            // Header with storage summary
-            StorageHeaderView(viewModel: viewModel)
-                .padding()
-                .background(Color(NSColor.windowBackgroundColor))
-            
-            Divider()
-            
-            // Main content area
-            if viewModel.categoryData.isEmpty && !viewModel.isLoading {
-                // Empty state with scan button
-                VStack(spacing: 20) {
-                    Image(systemName: "internaldrive")
-                        .font(.system(size: 64))
-                        .foregroundColor(.secondary)
-                    
-                    Text("Storage Analysis")
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                    
-                    Text("Scan your Mac to see storage breakdown")
-                        .foregroundColor(.secondary)
-                    
-                    Button(action: {
-                        Task {
-                            await viewModel.loadStorageData()
-                        }
-                    }) {
-                        Label("Scan Storage", systemImage: "magnifyingglass")
-                            .font(.headline)
-                            .padding(.horizontal, 24)
-                            .padding(.vertical, 12)
-                    }
-                    .buttonStyle(.borderedProminent)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if viewModel.isLoading {
-                // Loading state with cancel button
-                VStack(spacing: 20) {
-                    ProgressView("Analyzing storage...")
-                        .progressViewStyle(.circular)
-                    
-                    Button("Cancel") {
-                        viewModel.cancelStorageAnalysis()
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                HStack(spacing: 0) {
-                    // Storage visualization
-                    StorageVisualizationView(viewModel: viewModel)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                    
-                    Divider()
-                    
-                    // Category breakdown or detail view
-                    if let selectedCategory = viewModel.selectedCategory {
-                        CategoryDetailView(viewModel: viewModel, category: selectedCategory)
-                            .frame(width: 600)
-                            .transition(.move(edge: .trailing))
-                    } else {
-                        CategoryBreakdownView(viewModel: viewModel)
-                            .frame(width: 300)
-                            .padding()
-                            .transition(.move(edge: .trailing))
-                    }
-                }
-            }
-            
-            Divider()
-            
-            // Bottom disk space bar
-            DiskSpaceBar(viewModel: viewModel)
-        }
-        .animation(.easeInOut(duration: 0.3), value: viewModel.selectedCategory?.id)
+        StorageView(
+            viewModel: viewModel,
+            onCleanUp: { selectedTab = .cleanup },
+            onBrowseFiles: { selectedTab = .files }
+        )
     }
-    
+
     // MARK: - Cleanup View
     
     private var cleanupView: some View {

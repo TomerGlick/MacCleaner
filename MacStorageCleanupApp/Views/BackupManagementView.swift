@@ -7,32 +7,33 @@ struct BackupManagementView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            // Header
-            headerView
-            
-            Divider()
-            
-            // Old backups prompt
-            if viewModel.hasOldBackups {
-                oldBackupsPrompt
-                Divider()
+            ScreenHeader(title: "Backups") {
+                Button("Refresh") { viewModel.loadBackups() }
+                    .help("Refresh backups list")
             }
-            
-            // Content
+
             if viewModel.isLoading {
                 loadingView
             } else if viewModel.backups.isEmpty {
                 emptyStateView
             } else {
+                ScreenHero(
+                    headline: "\(viewModel.backups.count) backup\(viewModel.backups.count == 1 ? "" : "s"), \(totalSize) on disk",
+                    detail: "Copies made before cleanups. Restore one to get its files back."
+                )
                 backupsList
             }
-            
-            // Messages
-            if viewModel.errorMessage != nil || viewModel.successMessage != nil {
-                Divider()
-                messagesView
+
+            if viewModel.hasOldBackups {
+                NoticeBar(icon: "clock", color: Theme.regenerates, text: viewModel.oldBackupsPrompt) {
+                    Button("Delete Old Backups") { viewModel.deleteOldBackups() }
+                        .disabled(viewModel.isDeleting)
+                }
             }
+
+            messagesView
         }
+        .screenStyle()
         .sheet(isPresented: $viewModel.showRestoreDialog) {
             if let backup = viewModel.selectedBackup {
                 RestoreBackupDialog(
@@ -63,61 +64,18 @@ struct BackupManagementView: View {
         }
     }
     
-    // MARK: - Header View
-    
-    private var headerView: some View {
-        HStack {
-            Text("Backup Management")
-                .font(.title2)
-                .fontWeight(.semibold)
-            
-            Spacer()
-            
-            Button(action: {
-                viewModel.loadBackups()
-            }) {
-                Image(systemName: "arrow.clockwise")
-            }
-            .buttonStyle(.borderless)
-            .help("Refresh backups list")
-        }
-        .padding()
+    private var totalSize: String {
+        ByteCountFormatter.string(
+            fromByteCount: viewModel.backups.reduce(0) { $0 + $1.compressedSize },
+            countStyle: .file
+        )
     }
-    
-    // MARK: - Old Backups Prompt
-    
-    private var oldBackupsPrompt: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "info.circle.fill")
-                .font(.title3)
-                .foregroundColor(.orange)
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Old Backups Detected")
-                    .font(.headline)
-                    .foregroundColor(.orange)
-                Text(viewModel.oldBackupsPrompt)
-                    .font(.body)
-                    .foregroundColor(.secondary)
-            }
-            
-            Spacer()
-            
-            Button("Delete Old Backups") {
-                viewModel.deleteOldBackups()
-            }
-            .buttonStyle(.bordered)
-            .disabled(viewModel.isDeleting)
-        }
-        .padding()
-        .background(Color.orange.opacity(0.1))
-    }
-    
+
     // MARK: - Backups List
     
     private var backupsList: some View {
         ScrollView {
-            LazyVStack(spacing: 1) {
+            LazyVStack(spacing: 0) {
                 ForEach(viewModel.sortedBackups, id: \.id) { backup in
                     BackupRow(
                         backup: backup,
@@ -129,6 +87,7 @@ struct BackupManagementView: View {
                             viewModel.requestDelete(backup)
                         }
                     )
+                    .listRow()
                 }
             }
         }
@@ -142,7 +101,7 @@ struct BackupManagementView: View {
                 .scaleEffect(1.2)
             Text("Loading backups...")
                 .font(.body)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
             
             Button("Cancel") {
                 viewModel.cancelLoad()
@@ -155,74 +114,31 @@ struct BackupManagementView: View {
     // MARK: - Empty State View
     
     private var emptyStateView: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "archivebox")
-                .font(.system(size: 48))
-                .foregroundColor(.secondary)
-            
-            Text("Backup Management")
-                .font(.title2)
-                .fontWeight(.semibold)
-            
-            Text("Scan to view and manage cleanup backups")
-                .font(.body)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
-            
-            Button(action: {
-                viewModel.loadBackups()
-            }) {
-                Label("Scan Backups", systemImage: "magnifyingglass")
-                    .font(.headline)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-            }
-            .buttonStyle(.borderedProminent)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        EmptyScreen(
+            headline: "Get removed files back",
+            detail: "Backups made before cleanups are listed here.",
+            buttonTitle: "Scan Backups",
+            action: { viewModel.loadBackups() }
+        )
     }
-    
+
     // MARK: - Messages View
-    
+
+    @ViewBuilder
     private var messagesView: some View {
-        VStack(spacing: 0) {
-            if let errorMessage = viewModel.errorMessage {
-                HStack(spacing: 12) {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.red)
-                    Text(errorMessage)
-                        .font(.body)
-                        .foregroundColor(.red)
-                    Spacer()
-                    Button("Dismiss") {
-                        viewModel.dismissMessages()
-                    }
-                    .buttonStyle(.borderless)
-                }
-                .padding()
-                .background(Color.red.opacity(0.1))
+        if let errorMessage = viewModel.errorMessage {
+            NoticeBar(icon: "xmark.circle.fill", color: Theme.review, text: errorMessage) {
+                Button("Dismiss") { viewModel.dismissMessages() }
             }
-            
-            if let successMessage = viewModel.successMessage {
-                HStack(spacing: 12) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.green)
-                    Text(successMessage)
-                        .font(.body)
-                        .foregroundColor(.green)
-                    Spacer()
-                    Button("Dismiss") {
-                        viewModel.dismissMessages()
-                    }
-                    .buttonStyle(.borderless)
-                }
-                .padding()
-                .background(Color.green.opacity(0.1))
+        }
+
+        if let successMessage = viewModel.successMessage {
+            NoticeBar(icon: "checkmark.circle.fill", color: Theme.safe, text: successMessage) {
+                Button("Dismiss") { viewModel.dismissMessages() }
             }
         }
     }
-    
+
     // MARK: - Helper Methods
     
     private func isOldBackup(_ backup: Backup) -> Bool {
@@ -247,78 +163,46 @@ struct BackupRow: View {
     let onDelete: () -> Void
     
     var body: some View {
-        HStack(spacing: 16) {
-            // Icon
-            Image(systemName: "archivebox.fill")
-                .font(.system(size: 32))
-                .foregroundColor(isOld ? .orange : .blue)
-                .frame(width: 40, height: 40)
-            
-            // Backup info
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 12) {
+            Image(systemName: "archivebox")
+                .font(.system(size: 20))
+                .foregroundColor(Theme.mute)
+                .frame(width: 28)
+
+            VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 8) {
                     Text(formatDate(backup.createdDate))
-                        .font(.body)
-                        .fontWeight(.medium)
-                    
+                        .font(Theme.Typeface.group)
+
                     if isOld {
-                        Text("Old")
-                            .font(.caption)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.orange.opacity(0.2))
-                            .foregroundColor(.orange)
-                            .cornerRadius(4)
+                        Label("Old", systemImage: "clock")
+                            .font(Theme.Typeface.caption)
+                            .foregroundColor(Theme.regenerates)
                     }
                 }
-                
-                HStack(spacing: 12) {
-                    Text("\(backup.fileCount) files")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
-                    Text("•")
-                        .foregroundColor(.secondary)
-                    
-                    Text("Original: \(ByteCountFormatter.string(fromByteCount: backup.originalSize, countStyle: .file))")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    
-                    Text("•")
-                        .foregroundColor(.secondary)
-                    
-                    Text("Compressed: \(ByteCountFormatter.string(fromByteCount: backup.compressedSize, countStyle: .file))")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
+
+                Text("\(backup.fileCount) files · \(size(backup.originalSize)) originally · \(size(backup.compressedSize)) compressed")
+                    .font(Theme.Typeface.caption)
+                    .foregroundColor(Theme.mute)
+                    .lineLimit(1)
             }
-            
+
             Spacer()
-            
-            // Actions
-            HStack(spacing: 8) {
-                Button(action: onRestore) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.counterclockwise")
-                        Text("Restore")
-                    }
-                }
-                .buttonStyle(.bordered)
-                
-                Button(action: onDelete) {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(.bordered)
-                .tint(.red)
+
+            Button("Restore", action: onRestore)
+
+            Button(action: onDelete) {
+                Image(systemName: "trash")
             }
+            .help("Delete this backup")
+            .accessibilityLabel("Delete backup from \(formatDate(backup.createdDate))")
         }
-        .padding()
-        .background(Color(NSColor.controlBackgroundColor))
-        .cornerRadius(8)
-        .padding(.horizontal)
-        .padding(.vertical, 4)
     }
-    
+
+    private func size(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
     private func formatDate(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
@@ -343,7 +227,7 @@ struct RestoreBackupDialog: View {
             HStack {
                 Image(systemName: "arrow.counterclockwise.circle.fill")
                     .font(.system(size: 40))
-                    .foregroundColor(.blue)
+                    .foregroundColor(Theme.mute)
                 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Restore Backup")
@@ -352,7 +236,7 @@ struct RestoreBackupDialog: View {
                     
                     Text("Created \(formatDate(backup.createdDate))")
                         .font(.body)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(Theme.mute)
                 }
                 
                 Spacer()
@@ -367,7 +251,7 @@ struct RestoreBackupDialog: View {
                 detailRow(label: "Compressed Size", value: ByteCountFormatter.string(fromByteCount: backup.compressedSize, countStyle: .file))
             }
             .padding()
-            .background(Color(NSColor.controlBackgroundColor))
+            .background(Theme.panel)
             .cornerRadius(8)
             
             // Destination selection
@@ -384,7 +268,7 @@ struct RestoreBackupDialog: View {
                     } else {
                         Text("Select a destination folder...")
                             .font(.body)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(Theme.mute)
                     }
                     
                     Spacer()
@@ -395,7 +279,7 @@ struct RestoreBackupDialog: View {
                     .buttonStyle(.bordered)
                 }
                 .padding()
-                .background(Color(NSColor.controlBackgroundColor))
+                .background(Theme.panel)
                 .cornerRadius(8)
             }
             
@@ -454,7 +338,7 @@ struct RestoreBackupDialog: View {
     private func detailRow(label: String, value: String) -> some View {
         HStack {
             Text(label)
-                .foregroundColor(.secondary)
+                .foregroundColor(Theme.mute)
             Spacer()
             Text(value)
                 .fontWeight(.medium)

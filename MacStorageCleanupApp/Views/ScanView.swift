@@ -29,7 +29,7 @@ struct ScanView: View {
         VStack(spacing: 24) {
             Image(systemName: "magnifyingglass.circle.fill")
                 .font(.system(size: 64))
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.mute)
             
             Text("Scan Your Mac")
                 .font(.title)
@@ -89,7 +89,7 @@ struct ScanView: View {
         VStack(spacing: 24) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 64))
-                .foregroundColor(.blue)
+                .foregroundColor(Theme.mute)
             
             Text("Scanning...")
                 .font(.title2)
@@ -155,7 +155,7 @@ struct ScanView: View {
         VStack(spacing: 24) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 64))
-                .foregroundColor(.green)
+                .foregroundColor(Theme.safe)
             
             Text("Scan Complete")
                 .font(.title2)
@@ -182,7 +182,7 @@ struct ScanView: View {
                                 icon: "exclamationmark.triangle",
                                 label: "Errors",
                                 value: "\(result.errorCount)",
-                                color: .orange
+                                color: Theme.regenerates
                             )
                         }
                     }

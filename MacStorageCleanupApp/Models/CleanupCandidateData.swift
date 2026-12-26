@@ -52,16 +52,16 @@ struct CleanupCandidateData: Identifiable {
 
         var color: Color {
             switch self {
-            case .safe: return .green
-            case .moderate: return .yellow
-            case .risky: return .red
+            case .safe: return Theme.safe
+            case .moderate: return Theme.regenerates
+            case .risky: return Theme.review
             }
         }
 
         var label: String {
             switch self {
-            case .safe: return "Safe"
-            case .moderate: return "Regenerates"
+            case .safe: return "Nothing is lost"
+            case .moderate: return "Rebuilds later"
             case .risky: return "Review first"
             }
         }

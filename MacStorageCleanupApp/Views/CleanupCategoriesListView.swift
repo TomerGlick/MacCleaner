@@ -51,7 +51,7 @@ struct CleanupCategoryRowView: View {
                 // Icon
                 Image(systemName: iconName)
                     .font(.title2)
-                    .foregroundColor(.blue)
+                    .foregroundColor(Theme.mute)
                     .frame(width: 40)
                 
                 // Category info
