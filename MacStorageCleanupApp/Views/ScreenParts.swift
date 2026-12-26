@@ -31,7 +31,7 @@ struct ScreenHero: View {
             Text(detail)
                 .font(Theme.Typeface.subheadline)
                 .foregroundColor(Theme.mute)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Spacing.page)
@@ -54,7 +54,7 @@ struct EmptyScreen: View {
             Text(detail)
                 .font(Theme.Typeface.subheadline)
                 .foregroundColor(Theme.mute)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(3)
                 .padding(.top, 6)
             Button(buttonTitle, action: action)
                 .buttonStyle(.borderedProminent)
@@ -79,7 +79,7 @@ struct NoticeBar<Action: View>: View {
             Image(systemName: icon)
                 .foregroundColor(color)
             Text(text)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(2)
             Spacer()
             action
         }

@@ -52,7 +52,7 @@ struct ApplicationsListView: View {
         ScreenHeader(title: "Applications") {
             Menu("Sort by: \(sortOrderLabel)") {
                 Picker("Sort by", selection: $viewModel.sortOrder) {
-                    Text("Name").tag(ApplicationsViewModel.SortOrder.name)
+                    Text("Name (A–Z)").tag(ApplicationsViewModel.SortOrder.name)
                     Text("Size").tag(ApplicationsViewModel.SortOrder.size)
                     Text("Last Used").tag(ApplicationsViewModel.SortOrder.lastUsed)
                 }
@@ -69,7 +69,7 @@ struct ApplicationsListView: View {
 
     private var sortOrderLabel: String {
         switch viewModel.sortOrder {
-        case .name: return "Name"
+        case .name: return "Name (A–Z)"
         case .size: return "Size"
         case .lastUsed: return "Last Used"
         }
