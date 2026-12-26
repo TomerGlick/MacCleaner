@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-26
+
+### Fixed
+- Files, Backups and Applications could be taller than the window, which shifted the
+  sidebar out of place and made the end of the list and the sort menu unreachable
+- Settings tab names showed as "G..." until a tab was clicked
+- An open Settings window stopped the app from quitting to install an update. Updating
+  from 1.9.0: close Settings before pressing Install
+
+### Changed
+- The update button sits below Settings in the sidebar
+
 ## [1.9.0] - 2026-12-26
 
 ### Added
