@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-26
+
 ### Added
 - **DNS Cache** maintenance job: flushes cached website addresses
 - **Unused Languages** maintenance job: removes app translations for languages you do not
   keep, and puts them back if that would break the app's code signature
 
 ### Changed
+- Redesigned interface: a new sidebar, a disk bar showing what can be cleared, a Storage
+  table in place of the donut chart, and a simpler menu bar panel
+- Risk is shown as a shape with text, not by colour alone
+- New app icon
 - The app now requires macOS 15.6 or later (was 13.0)
 
 ### Removed
