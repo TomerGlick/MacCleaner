@@ -184,7 +184,7 @@ and a shortcut to the project folders that decide which versions are protected.
 ## 🚀 Installation
 
 ### Requirements
-- macOS 13.0 (Ventura) or later
+- macOS 15.6 (Sequoia) or later
 - Xcode 15.0 or later (for building from source)
 
 ### Building from Source
