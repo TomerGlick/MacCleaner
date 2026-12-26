@@ -45,6 +45,16 @@ struct MainWindowView: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
 
+                // Settings button at bottom
+                Button(action: {
+                    showingPreferences = true
+                }) {
+                    Label("Settings", systemImage: "gear")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .padding()
+
                 // Shown only when there is actually a newer release, so the sidebar stays
                 // quiet the rest of the time.
                 if let update = updateService.availableUpdate {
@@ -74,18 +84,8 @@ struct MainWindowView: View {
                     .buttonStyle(.plain)
                     .help("A newer version is ready. Shows what changed, then installs it and relaunches.")
                     .padding(.horizontal)
-                    .padding(.top, 8)
+                    .padding(.bottom, 12)
                 }
-
-                // Settings button at bottom
-                Button(action: {
-                    showingPreferences = true
-                }) {
-                    Label("Settings", systemImage: "gear")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                .padding()
             }
             .background(Theme.sidebar)
             .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 250)

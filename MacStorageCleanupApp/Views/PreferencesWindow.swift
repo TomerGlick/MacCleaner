@@ -9,48 +9,46 @@ struct PreferencesWindow: View {
     @State private var helperMessage: String?
     @Environment(\.dismiss) private var dismiss
     
+    /// A segmented picker rather than a `TabView`: in a sheet, the TabView's tab bar was
+    /// sized before its labels were measured and showed "G..." until a tab was clicked.
+    private enum Tab: String, CaseIterable {
+        case general = "General"
+        case backup = "Backup"
+        case cleanup = "Cleanup"
+        case thresholds = "Thresholds"
+        case scheduled = "Scheduled"
+        case about = "About"
+    }
+
+    @State private var tab = Tab.general
+
     var body: some View {
-        TabView {
-            // General preferences
-            generalPreferencesTab
-                .tabItem {
-                    Label("General", systemImage: "gearshape")
+        VStack(spacing: 0) {
+            Picker("Settings section", selection: $tab) {
+                ForEach(Tab.allCases, id: \.self) { tab in
+                    Text(tab.rawValue).tag(tab)
                 }
-            
-            // Backup preferences
-            backupPreferencesTab
-                .tabItem {
-                    Label("Backup", systemImage: "archivebox")
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+
+            Group {
+                switch tab {
+                case .general: generalPreferencesTab
+                case .backup: backupPreferencesTab
+                case .cleanup: cleanupPreferencesTab
+                case .thresholds: thresholdPreferencesTab
+                case .scheduled: scheduledCleanupTab
+                case .about: aboutTab
                 }
-            
-            // Cleanup preferences
-            cleanupPreferencesTab
-                .tabItem {
-                    Label("Cleanup", systemImage: "trash")
-                }
-            
-            // Threshold preferences
-            thresholdPreferencesTab
-                .tabItem {
-                    Label("Thresholds", systemImage: "slider.horizontal.3")
-                }
-            
-            // Scheduled cleanup preferences
-            scheduledCleanupTab
-                .tabItem {
-                    Label("Scheduled", systemImage: "calendar")
-                }
-            
-            // About tab
-            aboutTab
-                .tabItem {
-                    Label("About", systemImage: "info.circle")
-                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // A TabView presented in a sheet gets no inset of its own, so the tab bar sat
-        // flush against the window edge and clipped. The Settings scene insets it for us;
-        // this makes the sheet match.
         .padding(.top, 12)
+        // Settings holds the "Check Now" button, so an update is often installed while
+        // this sheet is up. AppKit refuses to quit under a sheet unless it says otherwise.
+        .background(AllowsQuitWhileShown())
         .frame(width: 600)
         .frame(minHeight: 560)
         .toolbar {
@@ -533,6 +531,19 @@ struct PreferencesWindow: View {
         }
         return "1.0.0"
     }
+}
+
+/// Lets the app quit while the window hosting this view is shown as a sheet.
+private struct AllowsQuitWhileShown: NSViewRepresentable {
+    private final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.preventsApplicationTerminationWhenModal = false
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 // MARK: - Preview
